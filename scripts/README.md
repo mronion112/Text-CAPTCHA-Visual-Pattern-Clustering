@@ -17,7 +17,7 @@ Chi tiết nằm trong [data/GUIDE.md](../data/GUIDE.md). `scripts/prepare_data.
 
 | Bước | Input | Output dự kiến | Trạng thái |
 |---|---|---|---|
-| Trích xuất embedding | Canonical images và `vision_inputs.csv` | DINOv2 vectors `.npz` cùng metadata `.json` | Có CLI: `python -m clustering_model.encoder.extract_dinov2` |
+| Trích xuất embedding | Canonical images và `vision_inputs.csv` | DINOv2 vectors `.json` cùng metadata `_metadata.json` | Có CLI: `python -m clustering_model.encoder.extract_dinov2` |
 | Fit clustering | Feature và split protocol | Cluster artifacts, `assignments.csv`, cluster summary | Chưa quyết định/chưa triển khai |
 | Đánh giá năm nhóm | Assignments, independent visual labels, Raw/Random baselines | Metric tables, representative images, stability/interpretability report | Chưa có protocol chạy được hoặc kết quả |
 
@@ -33,4 +33,4 @@ Encoder DINOv2 ViT-S/14 đã được chọn để tạo embeddings ban đầu; 
 - Chỉ chạy Phase 2 sau khi Phase 1 được nghiệm thu; exploratory run phải được đánh dấu, không gọi là benchmark chính thức.
 - Embeddings/checkpoints lưu trong `data/clustering/artifacts/` và được loại khỏi Git; canonical images được theo dõi cùng attribution trong repo.
 
-The DINO extraction command also exports a separate aligned ground-truth CSV sidecar (`image_id,split,captcha_text`) next to the `.npz`; do not use its labels to construct embeddings or clusters.
+The DINO extraction command also exports a separate aligned ground-truth CSV sidecar (`image_id,split,captcha_text`) next to the vector output; do not use its labels to construct embeddings or clusters.

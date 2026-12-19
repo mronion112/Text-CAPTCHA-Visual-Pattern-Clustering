@@ -1,0 +1,34 @@
+{
+  "model": "dinov2_vits14",
+  "repository": "https://github.com/facebookresearch/dinov2",
+  "weights_sha256": "b613086e834c53ef0f982bf072d360fedeb27189192d8e1b833d84c70090b5d2",
+  "pooling": "cls",
+  "embedding_dimension": 384,
+  "input_size": [
+    224,
+    224
+  ],
+  "resize": "bicubic exact square resize; canonical source is preserved",
+  "normalization_mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "normalization_std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "fp16",
+  "image_count": 6500,
+  "torch_version": "2.14.1+cu130",
+  "numpy_version": "2.5.5",
+  "created_at_utc": "2026-12-19T18:33:33.517092+00:00",
+  "vision_inputs": "data\\canonical\\vision_inputs.csv",
+  "canonical_root": "data\\canonical",
+  "output_order": "row i in embeddings matches image_ids[i] and splits[i]",
+  "ground_truth_sidecar": "data\\clustering\\artifacts\\dinov2_vits14_cls_ground_truth.csv",
+  "ground_truth_usage": "evaluation only; never included in embeddings or clustering features"
+}

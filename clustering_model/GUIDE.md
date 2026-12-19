@@ -96,15 +96,15 @@ Từ repository root, chạy:
 python -m clustering_model.encoder.extract_dinov2
 ```
 
-Lệnh đọc duy nhất `data/canonical/vision_inputs.csv`, không mở manifest ground-truth hoặc annotation. Output mặc định là `data/clustering/artifacts/dinov2_vits14_cls.npz` và file `.json` metadata đi kèm. Trong `.npz`, `embeddings[i]` ánh xạ tới `image_ids[i]` và `splits[i]`. ViT-S/14 với pooling `cls` tạo vector 384 chiều. Có thể chọn `--pooling mean_patch` hoặc `--pooling cls_and_mean_patch` để so sánh; lựa chọn cuối cùng cần căn cứ vào đánh giá.
+Lệnh đọc duy nhất `data/canonical/vision_inputs.csv`, không mở manifest ground-truth hoặc annotation. Output mặc định là `data/clustering/artifacts/dinov2_vits14_cls.json`: một JSON object với `image_id` làm key và vector làm value; metadata nằm trong file `_metadata.json` cạnh đó. ViT-S/14 với pooling `cls` tạo vector 384 chiều (không phải 580). Dùng `--output path.npz` nếu cần ma trận tương thích pipeline cũ. Có thể chọn `--pooling mean_patch` hoặc `--pooling cls_and_mean_patch` để so sánh.
 
 Ví dụ chỉ định thiết bị, batch và phương án pooling:
 
 ```powershell
-python -m clustering_model.encoder.extract_dinov2 --device cuda --batch-size 32 --pooling mean_patch
+python -m clustering_model.encoder.extract_dinov2 --device cuda --batch-size 32 --precision auto --pooling cls
 ```
 
-Lần chạy đầu tải mã nguồn và pretrained weights DINOv2 bằng `torch.hub`; cần kết nối internet. Script lưu SHA-256 weights trong metadata để ghi nhận chính xác checkpoint đã dùng. Script chỉ tạo embeddings, chưa chạy PCA hay clustering.
+Lần chạy đầu tải mã nguồn và pretrained weights DINOv2 bằng `torch.hub`; cần kết nối internet. CUDA tự dùng FP16 và TF32 để tăng tốc; `--precision fp32` chọn độ chính xác đầy đủ. Script in tiến độ mỗi 10 batch và lưu SHA-256 weights cùng cấu hình trong metadata. Với khoảng 6.500 ảnh, batch 32 là điểm bắt đầu; nếu VRAM đủ có thể thử 64 hoặc 128, giảm batch nếu CUDA hết bộ nhớ. Script chỉ tạo embeddings, chưa chạy PCA hay clustering.
 
 ## Tiêu chí nghiệm thu
 
@@ -135,4 +135,4 @@ Lần chạy đầu tải mã nguồn và pretrained weights DINOv2 bằng `torc
 
 ## DINO vectors and ground-truth sidecar
 
-Run `python -m clustering_model.encoder.extract_dinov2` from the repository root. The encoder reads only `vision_inputs.csv` for image pixels and writes DINO vectors to the configured `.npz` file. By default it also aligns `manifest.csv` by `image_id` and split, then writes a separate `<output_stem>_ground_truth.csv` with `image_id,split,captcha_text`. The sidecar is for checking and evaluation; `captcha_text` is content ground truth, not a visual-style label, and must not be added to DINO features or used to fit clustering. Use `--ground-truth-manifest PATH` to select another manifest or `--no-ground-truth-export` to disable the sidecar.
+Run `python -m clustering_model.encoder.extract_dinov2` from the repository root. The encoder reads only `vision_inputs.csv` for image pixels and writes one JSON object mapping each `image_id` to its DINO vector by default. By default it also aligns `manifest.csv` by `image_id` and split, then writes a separate `<output_stem>_ground_truth.csv` with `image_id,split,captcha_text`. The sidecar is for checking and evaluation; `captcha_text` is content ground truth, not a visual-style label, and must not be added to DINO features or used to fit clustering. Use `--ground-truth-manifest PATH` to select another manifest or `--no-ground-truth-export` to disable the sidecar.

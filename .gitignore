@@ -4,6 +4,7 @@ __pycache__/
 *.pyo
 .Python
 .venv/
+.venv-gpu/
 .python/
 .python-*-installer.exe
 *.egg-info/
@@ -54,6 +55,8 @@ checkpoints/
 weights/
 **/artifacts/*
 !data/clustering/artifacts/.gitkeep
+!data/clustering/artifacts/dinov2_vits14_cls.json
+!data/clustering/artifacts/dinov2_vits14_cls_metadata.json
 
 # Local experiment output and profiling traces
 logs/

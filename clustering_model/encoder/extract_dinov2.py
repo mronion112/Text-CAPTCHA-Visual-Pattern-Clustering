@@ -6,6 +6,8 @@ import argparse
 import csv
 import hashlib
 import json
+import time
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,12 +39,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("data/clustering/artifacts/dinov2_vits14_cls.npz"),
+        default=Path("data/clustering/artifacts/dinov2_vits14_cls.json"),
     )
     parser.add_argument("--model", choices=MODEL_NAMES, default="dinov2_vits14")
     parser.add_argument("--pooling", choices=("cls", "mean_patch", "cls_and_mean_patch"), default="cls")
     parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or a torch device string")
+    parser.add_argument(
+        "--precision", choices=("auto", "fp32", "fp16", "bf16"), default="auto",
+        help="inference precision; auto uses fp16 on CUDA and fp32 on CPU",
+    )
     parser.add_argument(
         "--no-ground-truth-export",
         action="store_true",
@@ -113,8 +119,23 @@ def main() -> None:
         raise FileNotFoundError(args.ground_truth_manifest)
 
     device = select_device(args.device)
-    model = torch.hub.load("facebookresearch/dinov2", args.model, trust_repo=True)
+    # GitHub's unauthenticated API rate limit can block Hub's fork validation;
+    # the repository is explicitly pinned here to the upstream owner/name.
+    model = torch.hub.load(
+        "facebookresearch/dinov2", args.model, trust_repo=True, skip_validation=True
+    )
     model.eval().to(device)
+    use_cuda = device.type == "cuda"
+    if use_cuda:
+        torch.backends.cuda.matmul.allow_tf32 = True
+    precision = args.precision
+    if precision == "auto":
+        precision = "fp16" if use_cuda else "fp32"
+    if precision == "fp16" and not use_cuda:
+        raise ValueError("fp16 inference is supported here only on CUDA; use --precision fp32")
+    if precision == "bf16" and not use_cuda:
+        raise ValueError("bf16 inference is supported here only on CUDA")
+    autocast_dtype = {"fp16": torch.float16, "bf16": torch.bfloat16}.get(precision)
     weight_hash = state_dict_sha256(model)
 
     preprocess = transforms.Compose(
@@ -134,12 +155,19 @@ def main() -> None:
     vectors: list[np.ndarray] = []
     pending_tensors: list[torch.Tensor] = []
     pending_samples: list[tuple[str, str]] = []
+    started = time.monotonic()
+    batch_count = 0
 
     def encode_pending() -> None:
+        nonlocal batch_count
         if not pending_tensors:
             return
-        batch = torch.stack(pending_tensors).to(device)
-        with torch.inference_mode():
+        batch = torch.stack(pending_tensors)
+        if use_cuda:
+            batch = batch.pin_memory()
+        batch = batch.to(device, non_blocking=use_cuda)
+        amp_context = torch.autocast(device_type="cuda", dtype=autocast_dtype) if autocast_dtype else nullcontext()
+        with torch.inference_mode(), amp_context:
             features = model.forward_features(batch)
             cls = features["x_norm_clstoken"]
             patches = features["x_norm_patchtokens"].mean(dim=1)
@@ -154,6 +182,10 @@ def main() -> None:
         splits.extend(split for _, split in pending_samples)
         pending_tensors.clear()
         pending_samples.clear()
+        batch_count += 1
+        if batch_count % 10 == 0:
+            elapsed = max(time.monotonic() - started, 1e-6)
+            print(f"Encoded {len(image_ids)} images ({len(image_ids) / elapsed:.1f} images/s)", flush=True)
 
     for sample in iter_vision_samples(args.vision_inputs, args.canonical_root):
         try:
@@ -170,12 +202,23 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     embeddings = np.asarray(vectors, dtype=np.float32)
-    np.savez_compressed(
-        args.output,
-        image_ids=np.asarray(image_ids, dtype=np.str_),
-        splits=np.asarray(splits, dtype=np.str_),
-        embeddings=embeddings,
-    )
+    if args.output.suffix.lower() == ".json":
+        args.output.write_text(
+            json.dumps(
+                {image_id: vector.tolist() for image_id, vector in zip(image_ids, embeddings)},
+                separators=(",", ":"),
+            ),
+            encoding="utf-8",
+        )
+    elif args.output.suffix.lower() == ".npz":
+        np.savez_compressed(
+            args.output,
+            image_ids=np.asarray(image_ids, dtype=np.str_),
+            splits=np.asarray(splits, dtype=np.str_),
+            embeddings=embeddings,
+        )
+    else:
+        raise ValueError("--output must end in .json or .npz")
     metadata = {
         "model": args.model,
         "repository": "https://github.com/facebookresearch/dinov2",
@@ -188,6 +231,7 @@ def main() -> None:
         "normalization_std": STD,
         "batch_size": args.batch_size,
         "device": str(device),
+        "precision": precision,
         "image_count": len(image_ids),
         "torch_version": torch.__version__,
         "numpy_version": np.__version__,
@@ -202,7 +246,8 @@ def main() -> None:
         ),
         "ground_truth_usage": "evaluation only; never included in embeddings or clustering features",
     }
-    args.output.with_suffix(".json").write_text(
+    metadata_path = args.output.with_name(args.output.stem + "_metadata.json")
+    metadata_path.write_text(
         json.dumps(metadata, indent=2), encoding="utf-8"
     )
     if not args.no_ground_truth_export:
