@@ -57,6 +57,7 @@ weights/
 !data/clustering/artifacts/.gitkeep
 !data/clustering/artifacts/dinov2_vits14_cls.json
 !data/clustering/artifacts/dinov2_vits14_cls_metadata.json
+!data/clustering/artifacts/dinov2_vits14_cls_ground_truth.csv
 
 # Local experiment output and profiling traces
 logs/
