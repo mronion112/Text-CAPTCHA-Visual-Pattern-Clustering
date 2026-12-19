@@ -32,3 +32,5 @@ Encoder DINOv2 ViT-S/14 đã được chọn để tạo embeddings ban đầu; 
 - Dừng nếu schema, ID, split, license hoặc file integrity không hợp lệ; ghi lý do thay vì tự bỏ mẫu.
 - Chỉ chạy Phase 2 sau khi Phase 1 được nghiệm thu; exploratory run phải được đánh dấu, không gọi là benchmark chính thức.
 - Embeddings/checkpoints lưu trong `data/clustering/artifacts/` và được loại khỏi Git; canonical images được theo dõi cùng attribution trong repo.
+
+The DINO extraction command also exports a separate aligned ground-truth CSV sidecar (`image_id,split,captcha_text`) next to the `.npz`; do not use its labels to construct embeddings or clusters.

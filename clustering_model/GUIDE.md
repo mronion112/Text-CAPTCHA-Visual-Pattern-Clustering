@@ -132,3 +132,7 @@ Lần chạy đầu tải mã nguồn và pretrained weights DINOv2 bằng `torc
 - **Nhóm:** thiết kế taxonomy nhãn tham chiếu, cỡ mẫu, reviewer và quy tắc phân xử; cần hướng dẫn gán nhãn độc lập.
 - **Nhóm:** chốt cách tạo Random Grouping baseline và quy mô nhóm tương đương; cần ghi seed/repetitions.
 - **Phạm Tuấn Tùng Lâm:** xác nhận compute, dependencies và artifacts cần lưu sau khi method được chọn.
+
+## DINO vectors and ground-truth sidecar
+
+Run `python -m clustering_model.encoder.extract_dinov2` from the repository root. The encoder reads only `vision_inputs.csv` for image pixels and writes DINO vectors to the configured `.npz` file. By default it also aligns `manifest.csv` by `image_id` and split, then writes a separate `<output_stem>_ground_truth.csv` with `image_id,split,captcha_text`. The sidecar is for checking and evaluation; `captcha_text` is content ground truth, not a visual-style label, and must not be added to DINO features or used to fit clustering. Use `--ground-truth-manifest PATH` to select another manifest or `--no-ground-truth-export` to disable the sidecar.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -28,6 +29,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--vision-inputs", type=Path, default=Path("data/canonical/vision_inputs.csv"))
     parser.add_argument("--canonical-root", type=Path, default=Path("data/canonical"))
     parser.add_argument(
+        "--ground-truth-manifest",
+        type=Path,
+        default=Path("data/canonical/manifest.csv"),
+        help="canonical manifest; captcha_text is exported separately for evaluation only",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=Path("data/clustering/artifacts/dinov2_vits14_cls.npz"),
@@ -36,7 +43,47 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pooling", choices=("cls", "mean_patch", "cls_and_mean_patch"), default="cls")
     parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or a torch device string")
+    parser.add_argument(
+        "--no-ground-truth-export",
+        action="store_true",
+        help="skip the separate image_id/split/captcha_text evaluation sidecar",
+    )
     return parser.parse_args()
+
+
+def export_ground_truth(manifest: Path, output: Path, image_ids: list[str], splits: list[str]) -> None:
+    """Write aligned labels separately; they must never enter the embedding matrix."""
+    labels: dict[str, tuple[str, str]] = {}
+    with manifest.open("r", newline="", encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream)
+        required = {"image_id", "captcha_text", "split"}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f"ground-truth manifest must contain {sorted(required)}")
+        for line, row in enumerate(reader, start=2):
+            image_id = (row.get("image_id") or "").strip()
+            if not image_id or image_id in labels:
+                raise ValueError(f"empty or duplicate image_id in ground-truth manifest at line {line}")
+            labels[image_id] = ((row.get("captcha_text") or "").strip(), (row.get("split") or "").strip())
+
+    missing = [image_id for image_id in image_ids if image_id not in labels]
+    mismatched = [
+        image_id
+        for image_id, split in zip(image_ids, splits)
+        if image_id in labels and labels[image_id][1] != split
+    ]
+    if missing or mismatched:
+        raise ValueError(
+            f"ground-truth ID/split mismatch: missing={len(missing)}, "
+            f"split_mismatch={len(mismatched)}"
+        )
+    sidecar = output.with_name(output.stem + "_ground_truth.csv")
+    with sidecar.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["image_id", "split", "captcha_text"])
+        writer.writerows(
+            (image_id, split, labels[image_id][0])
+            for image_id, split in zip(image_ids, splits)
+        )
 
 
 def state_dict_sha256(model: torch.nn.Module) -> str:
@@ -62,6 +109,8 @@ def main() -> None:
         raise ValueError("--batch-size must be positive")
     if not args.vision_inputs.is_file():
         raise FileNotFoundError(args.vision_inputs)
+    if not args.no_ground_truth_export and not args.ground_truth_manifest.is_file():
+        raise FileNotFoundError(args.ground_truth_manifest)
 
     device = select_device(args.device)
     model = torch.hub.load("facebookresearch/dinov2", args.model, trust_repo=True)
@@ -146,10 +195,18 @@ def main() -> None:
         "vision_inputs": str(args.vision_inputs),
         "canonical_root": str(args.canonical_root),
         "output_order": "row i in embeddings matches image_ids[i] and splits[i]",
+        "ground_truth_sidecar": (
+            str(args.output.with_name(args.output.stem + "_ground_truth.csv"))
+            if not args.no_ground_truth_export
+            else None
+        ),
+        "ground_truth_usage": "evaluation only; never included in embeddings or clustering features",
     }
     args.output.with_suffix(".json").write_text(
         json.dumps(metadata, indent=2), encoding="utf-8"
     )
+    if not args.no_ground_truth_export:
+        export_ground_truth(args.ground_truth_manifest, args.output, image_ids, splits)
     print(f"Saved {len(image_ids)} embeddings ({embeddings.shape[1]} dimensions) to {args.output}")
 
 
