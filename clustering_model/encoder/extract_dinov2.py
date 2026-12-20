@@ -17,6 +17,7 @@ from torchvision import transforms
 from torchvision.transforms import InterpolationMode
 
 from clustering_model.encoder.vision_input import iter_vision_samples
+from clustering_model.encoder.embedding_store import save_embeddings
 
 
 MODEL_NAMES = ("dinov2_vits14", "dinov2_vitb14")
@@ -39,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("data/clustering/artifacts/dinov2_vits14_cls.json"),
+        default=Path("data/clustering/artifacts/dinov2_vits14_cls.npy"),
     )
     parser.add_argument("--model", choices=MODEL_NAMES, default="dinov2_vits14")
     parser.add_argument("--pooling", choices=("cls", "mean_patch", "cls_and_mean_patch"), default="cls")
@@ -202,14 +203,11 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     embeddings = np.asarray(vectors, dtype=np.float32)
-    if args.output.suffix.lower() == ".json":
-        args.output.write_text(
-            json.dumps(
-                {image_id: vector.tolist() for image_id, vector in zip(image_ids, embeddings)},
-                separators=(",", ":"),
-            ),
-            encoding="utf-8",
-        )
+    if args.output.suffix.lower() in {".npy", ".json"}:
+        ordered_ids = sorted(zip(image_ids, embeddings), key=lambda item: item[0])
+        image_ids = [item[0] for item in ordered_ids]
+        embeddings = np.asarray([item[1] for item in ordered_ids], dtype=np.float32)
+        save_embeddings(embeddings, image_ids, args.output)
     elif args.output.suffix.lower() == ".npz":
         np.savez_compressed(
             args.output,

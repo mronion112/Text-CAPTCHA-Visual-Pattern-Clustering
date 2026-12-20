@@ -84,6 +84,10 @@ clustering_model/
 
 ## Trích xuất DINOv2 embeddings
 
+## Cách chạy
+
+Trích xuất embedding mới bằng lệnh bên dưới. Output mặc định là ma trận `float32` trong `dinov2_vits14_cls.npy` và danh sách `image_id` tương ứng trong `dinov2_vits14_cls.json`; hàng thứ `i` luôn khớp phần tử thứ `i`. Loader dùng memory mapping để mở nhanh. Chuyển file JSON cũ mà không chạy lại encoder bằng `python scripts/convert_dinov2_json.py`.
+
 Cài dependencies (cài PyTorch có CUDA phù hợp nếu máy có GPU):
 
 ```powershell
@@ -96,7 +100,7 @@ Từ repository root, chạy:
 python -m clustering_model.encoder.extract_dinov2
 ```
 
-Lệnh đọc duy nhất `data/canonical/vision_inputs.csv`, không mở manifest ground-truth hoặc annotation. Output mặc định là `data/clustering/artifacts/dinov2_vits14_cls.json`: một JSON object với `image_id` làm key và vector làm value; metadata nằm trong file `_metadata.json` cạnh đó. ViT-S/14 với pooling `cls` tạo vector 384 chiều (không phải 580). Dùng `--output path.npz` nếu cần ma trận tương thích pipeline cũ. Có thể chọn `--pooling mean_patch` hoặc `--pooling cls_and_mean_patch` để so sánh.
+Lệnh đọc duy nhất `data/canonical/vision_inputs.csv`, không mở manifest ground-truth hoặc annotation. Output mặc định là cặp `dinov2_vits14_cls.npy` (shape `(N, D)`) và `dinov2_vits14_cls.json` (chỉ chứa danh sách ID); metadata nằm trong file `_metadata.json` cạnh đó. ViT-S/14 với pooling `cls` tạo vector 384 chiều (không phải 580). Dùng `--output path.npz` nếu cần ma trận tương thích pipeline cũ. Có thể chọn `--pooling mean_patch` hoặc `--pooling cls_and_mean_patch` để so sánh.
 
 Ví dụ chỉ định thiết bị, batch và phương án pooling:
 
