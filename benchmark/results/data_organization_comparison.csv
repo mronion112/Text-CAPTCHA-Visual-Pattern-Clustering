@@ -1,0 +1,7 @@
+split,method,k,n_samples,silhouette,silhouette_std,davies_bouldin,davies_bouldin_std,calinski_harabasz,calinski_harabasz_std,note
+valid,raw_dataset,1,650,,,,,,,Ungrouped dataset baseline (no fake cluster scores assigned)
+valid,random_grouping,6,650,-0.042864312045276166,0.013799985499295647,21.314339570221716,1.933511155363285,1.0068218710504209,0.39608924931835315,Mean across 20 permutations preserving exact cluster sizes
+valid,clustering,6,650,0.19579628109931946,0.0,1.8622873403309013,0.0,271.2606004503268,0.0,Fitted on train only; predicted via saved pca.joblib + kmeans.joblib
+test,raw_dataset,1,650,,,,,,,Ungrouped dataset baseline (no fake cluster scores assigned)
+test,random_grouping,6,650,-0.039319147169589994,0.010393321512047273,21.678590401267456,1.470049033571801,0.9981772955984358,0.3152065209280243,Mean across 20 permutations preserving exact cluster sizes
+test,clustering,6,650,0.1847805380821228,0.0,1.930408865400321,0.0,272.1968278848464,0.0,Fitted on train only; predicted via saved pca.joblib + kmeans.joblib

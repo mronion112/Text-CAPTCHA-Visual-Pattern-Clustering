@@ -1,0 +1,209 @@
+{
+  "created_at_utc": "2026-12-24T17:21:27.081233+00:00",
+  "selected_k": 6,
+  "reducer": {
+    "l2_normalize_input": true,
+    "n_components": 0.95,
+    "whiten": false,
+    "l2_normalize_output": false,
+    "random_state": 42,
+    "input_dim": 384,
+    "output_dim": 80,
+    "explained_variance_sum": 0.9505975246429443
+  },
+  "clustering": {
+    "method": "KMeans",
+    "n_init": 20,
+    "max_iter": 300,
+    "random_seed": 42
+  },
+  "counts": {
+    "total": 6500,
+    "train": 5200,
+    "valid": 650,
+    "test": 650
+  },
+  "reproducibility_verified": true,
+  "manual_labeling_sample_size": 180,
+  "semantic_consistency_status": "awaiting_independent_manual_labels",
+  "label_free": true,
+  "captcha_text_used": false,
+  "quality_by_split": [
+    {
+      "split": "train",
+      "feature_space": "l2_pca_80",
+      "n_samples": 5200,
+      "n_clusters_active": 6,
+      "silhouette": 0.1839660108089447,
+      "davies_bouldin": 1.941579022123763,
+      "calinski_harabasz": 2118.1561857092915,
+      "min_cluster_size": 673,
+      "max_cluster_size": 1259
+    },
+    {
+      "split": "train",
+      "feature_space": "l2_384_ref",
+      "n_samples": 5200,
+      "n_clusters_active": 6,
+      "silhouette": 0.16450104117393494,
+      "davies_bouldin": 2.096410283778063,
+      "calinski_harabasz": 1829.6076338982286,
+      "min_cluster_size": 673,
+      "max_cluster_size": 1259
+    },
+    {
+      "split": "valid",
+      "feature_space": "l2_pca_80",
+      "n_samples": 650,
+      "n_clusters_active": 6,
+      "silhouette": 0.19579628109931946,
+      "davies_bouldin": 1.8622873403309013,
+      "calinski_harabasz": 271.2606004503268,
+      "min_cluster_size": 66,
+      "max_cluster_size": 173
+    },
+    {
+      "split": "valid",
+      "feature_space": "l2_384_ref",
+      "n_samples": 650,
+      "n_clusters_active": 6,
+      "silhouette": 0.17473411560058594,
+      "davies_bouldin": 2.0167781725587774,
+      "calinski_harabasz": 232.75914428552957,
+      "min_cluster_size": 66,
+      "max_cluster_size": 173
+    },
+    {
+      "split": "test",
+      "feature_space": "l2_pca_80",
+      "n_samples": 650,
+      "n_clusters_active": 6,
+      "silhouette": 0.1847805380821228,
+      "davies_bouldin": 1.930408865400321,
+      "calinski_harabasz": 272.1968278848464,
+      "min_cluster_size": 77,
+      "max_cluster_size": 162
+    },
+    {
+      "split": "test",
+      "feature_space": "l2_384_ref",
+      "n_samples": 650,
+      "n_clusters_active": 6,
+      "silhouette": 0.16437619924545288,
+      "davies_bouldin": 2.086506993167937,
+      "calinski_harabasz": 233.33903351268964,
+      "min_cluster_size": 77,
+      "max_cluster_size": 162
+    }
+  ],
+  "stability_summary": [
+    {
+      "test_type": "seed_stability",
+      "n_runs": 20,
+      "n_pairs": 190,
+      "ari_mean": 0.9708597900304208,
+      "ari_std": 0.07989814849062798,
+      "ari_min": 0.730397686168828,
+      "ari_max": 1.0,
+      "nmi_mean": 0.9766448912976959,
+      "nmi_std": 0.05771876111640496,
+      "nmi_min": 0.8025449282903534,
+      "nmi_max": 1.0,
+      "note": "KMeans n_init=5 across 20 seeds on train"
+    },
+    {
+      "test_type": "subsample_stability",
+      "n_runs": 10,
+      "n_pairs": 45,
+      "ari_mean": 0.9770646768647994,
+      "ari_std": 0.006081479372363649,
+      "ari_min": 0.9601507727240223,
+      "ari_max": 0.9863718592005347,
+      "nmi_mean": 0.9698147893039042,
+      "nmi_std": 0.006807632350000338,
+      "nmi_min": 0.954066097509832,
+      "nmi_max": 0.9809816728533978,
+      "note": "ratio=0.8, min_overlap=3302 IDs"
+    }
+  ],
+  "data_organization_comparison": [
+    {
+      "split": "valid",
+      "method": "raw_dataset",
+      "k": 1,
+      "n_samples": 650,
+      "silhouette": "",
+      "silhouette_std": "",
+      "davies_bouldin": "",
+      "davies_bouldin_std": "",
+      "calinski_harabasz": "",
+      "calinski_harabasz_std": "",
+      "note": "Ungrouped dataset baseline (no fake cluster scores assigned)"
+    },
+    {
+      "split": "valid",
+      "method": "random_grouping",
+      "k": 6,
+      "n_samples": 650,
+      "silhouette": -0.042864312045276166,
+      "silhouette_std": 0.013799985499295647,
+      "davies_bouldin": 21.314339570221716,
+      "davies_bouldin_std": 1.933511155363285,
+      "calinski_harabasz": 1.0068218710504209,
+      "calinski_harabasz_std": 0.39608924931835315,
+      "note": "Mean across 20 permutations preserving exact cluster sizes"
+    },
+    {
+      "split": "valid",
+      "method": "clustering",
+      "k": 6,
+      "n_samples": 650,
+      "silhouette": 0.19579628109931946,
+      "silhouette_std": 0.0,
+      "davies_bouldin": 1.8622873403309013,
+      "davies_bouldin_std": 0.0,
+      "calinski_harabasz": 271.2606004503268,
+      "calinski_harabasz_std": 0.0,
+      "note": "Fitted on train only; predicted via saved pca.joblib + kmeans.joblib"
+    },
+    {
+      "split": "test",
+      "method": "raw_dataset",
+      "k": 1,
+      "n_samples": 650,
+      "silhouette": "",
+      "silhouette_std": "",
+      "davies_bouldin": "",
+      "davies_bouldin_std": "",
+      "calinski_harabasz": "",
+      "calinski_harabasz_std": "",
+      "note": "Ungrouped dataset baseline (no fake cluster scores assigned)"
+    },
+    {
+      "split": "test",
+      "method": "random_grouping",
+      "k": 6,
+      "n_samples": 650,
+      "silhouette": -0.039319147169589994,
+      "silhouette_std": 0.010393321512047273,
+      "davies_bouldin": 21.678590401267456,
+      "davies_bouldin_std": 1.470049033571801,
+      "calinski_harabasz": 0.9981772955984358,
+      "calinski_harabasz_std": 0.3152065209280243,
+      "note": "Mean across 20 permutations preserving exact cluster sizes"
+    },
+    {
+      "split": "test",
+      "method": "clustering",
+      "k": 6,
+      "n_samples": 650,
+      "silhouette": 0.1847805380821228,
+      "silhouette_std": 0.0,
+      "davies_bouldin": 1.930408865400321,
+      "davies_bouldin_std": 0.0,
+      "calinski_harabasz": 272.1968278848464,
+      "calinski_harabasz_std": 0.0,
+      "note": "Fitted on train only; predicted via saved pca.joblib + kmeans.joblib"
+    }
+  ]
+}
