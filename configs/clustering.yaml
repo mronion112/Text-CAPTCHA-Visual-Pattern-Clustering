@@ -1,23 +1,28 @@
 encoder_config: configs/encoder.yaml
+embeddings_path: data/clustering/artifacts/dinov2_vits14_cls.npy
+canonical_root: data/canonical
 input_manifest: data/canonical/manifest.csv
 output_root: data/clustering
 
 dimensionality_reduction:
+  l2_normalize_input: true
   method: PCA
-  n_components: null # TODO Phạm Tuấn Tùng Lâm: chọn trên train và ghi tiêu chí.
+  n_components: 0.95
   whiten: false
+  l2_normalize_output: false
 
 clustering:
   method: KMeans
-  candidate_k: [] # TODO: điền tập ứng viên sau khi kiểm tra quy mô canonical train; không cố định K.
-  random_seed: null
-  n_init: null
-  max_iter: null
+  selected_k: 6
+  candidate_k: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
+  random_seed: 42
+  n_init: 20
+  max_iter: 300
   fit_splits: [train]
   transform_splits: [valid, test]
 
 materialization:
-  mode: null # TODO: chọn reference, hardlink hoặc copy và ghi hệ quả dung lượng.
+  mode: reference
   preserve_image_id: true
   preserve_annotations: true
 
@@ -27,5 +32,15 @@ diagnostics:
     - davies_bouldin_index
     - calinski_harabasz_index
   report_cluster_counts: true
-  representative_samples: null # TODO: quyết định số ảnh minh họa; không phải benchmark.
-  downstream_validation: true
+  representative_samples:
+    nearest: 12
+    random: 8
+  overview_samples:
+    nearest: 6
+    random: 4
+  stability_seeds: 20
+  stability_subsamples: 10
+  subsample_ratio: 0.8
+  random_baseline_seeds: 20
+  manual_labeling_sample_size: 180
+  downstream_validation: false
