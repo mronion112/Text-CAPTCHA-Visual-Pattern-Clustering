@@ -17,7 +17,7 @@ from torchvision import transforms
 from torchvision.transforms import InterpolationMode
 
 from clustering_model.encoder.vision_input import iter_vision_samples
-from clustering_model.encoder.embedding_store import save_embeddings
+from clustering_model.encoder.embedding_store import save_embeddings, sort_embedding_records
 
 
 MODEL_NAMES = ("dinov2_vits14", "dinov2_vitb14")
@@ -204,9 +204,7 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     embeddings = np.asarray(vectors, dtype=np.float32)
     if args.output.suffix.lower() in {".npy", ".json"}:
-        ordered_ids = sorted(zip(image_ids, embeddings), key=lambda item: item[0])
-        image_ids = [item[0] for item in ordered_ids]
-        embeddings = np.asarray([item[1] for item in ordered_ids], dtype=np.float32)
+        image_ids, splits, embeddings = sort_embedding_records(image_ids, splits, embeddings)
         save_embeddings(embeddings, image_ids, args.output)
     elif args.output.suffix.lower() == ".npz":
         np.savez_compressed(
@@ -216,7 +214,7 @@ def main() -> None:
             embeddings=embeddings,
         )
     else:
-        raise ValueError("--output must end in .json or .npz")
+        raise ValueError("--output must end in .npy, .json, or .npz")
     metadata = {
         "model": args.model,
         "repository": "https://github.com/facebookresearch/dinov2",

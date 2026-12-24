@@ -6,8 +6,9 @@ model:
 
 input:
   size: 224
-  aspect_ratio_policy: preserve_with_padding
-  padding_value: null # TODO: thống nhất với preprocessing và ghi rõ normalization.
+  aspect_ratio_policy: exact_square_resize # 2 nguồn hiện tại đã vuông (416x416, 288x288); TODO xem lại preserve_with_padding nếu thêm dataset không vuông.
+  interpolation: bicubic
+  padding_value: null # Không dùng với exact_square_resize.
   normalization:
     mean: [0.485, 0.456, 0.406]
     std: [0.229, 0.224, 0.225]
