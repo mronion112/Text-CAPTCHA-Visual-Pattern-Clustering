@@ -4,21 +4,36 @@ on:
   pull_request:
   push:
     branches: [main, master]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   syntax:
-    name: Python syntax
-    runs-on: ubuntu-latest
+    name: Python syntax and static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - name: Compile lightweight modules
-        run: python -m compileall -q common tests clustering_model traditional_model clustering_guided_model benchmark scripts
+      - name: Compile Python modules
+        run: >-
+          python -m compileall -q
+          common data/canonical scripts tests
+          clustering_model traditional_model clustering_guided_model benchmark
+      - name: Install ruff
+        run: python -m pip install --disable-pip-version-check "ruff==0.17.8"
+      - name: Check syntax and undefined names
+        run: ruff check --select E9,F63,F7,F82 .
 
   tests:
     name: Contract and scaffold tests
