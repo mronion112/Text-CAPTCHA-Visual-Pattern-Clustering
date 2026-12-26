@@ -1,0 +1,224 @@
+{
+  "created_at_utc": "2026-12-26T16:21:05.656882+00:00",
+  "pipeline": "clean_textbook_dm_stage1",
+  "dinov2_executed": false,
+  "data_augmentation_used": false,
+  "captcha_text_used": false,
+  "counts": {
+    "total": 6500,
+    "train": 5200,
+    "valid": 650,
+    "test": 650
+  },
+  "source_sizes": {
+    "288x288": 1697,
+    "416x416": 4803
+  },
+  "image_size": [
+    32,
+    32
+  ],
+  "input_dim": 1024,
+  "pca": {
+    "target_variance": 0.9,
+    "output_dim": 41,
+    "explained_variance_sum": 0.9007518291473389,
+    "dims_for_80pct": 6
+  },
+  "selected_k": 3,
+  "random_baseline_runs": 20,
+  "k_sweep": [
+    {
+      "k": 2,
+      "valid_sse": 178793.16239843238,
+      "valid_davies_bouldin": 0.4908515236758553,
+      "valid_silhouette": 0.6471688741828661,
+      "valid_min_size": 169,
+      "valid_max_size": 481
+    },
+    {
+      "k": 3,
+      "valid_sse": 141322.807266852,
+      "valid_davies_bouldin": 1.265092745070914,
+      "valid_silhouette": 0.35678498813441434,
+      "valid_min_size": 169,
+      "valid_max_size": 244
+    },
+    {
+      "k": 4,
+      "valid_sse": 128947.75175113555,
+      "valid_davies_bouldin": 1.2442608270377822,
+      "valid_silhouette": 0.2980574113891036,
+      "valid_min_size": 82,
+      "valid_max_size": 244
+    },
+    {
+      "k": 5,
+      "valid_sse": 116131.37049424068,
+      "valid_davies_bouldin": 1.3768422494427974,
+      "valid_silhouette": 0.28958600404586554,
+      "valid_min_size": 82,
+      "valid_max_size": 205
+    },
+    {
+      "k": 6,
+      "valid_sse": 109758.54152241831,
+      "valid_davies_bouldin": 1.604664733715114,
+      "valid_silhouette": 0.2250179287901008,
+      "valid_min_size": 82,
+      "valid_max_size": 141
+    },
+    {
+      "k": 7,
+      "valid_sse": 104518.49122867195,
+      "valid_davies_bouldin": 1.6630127521884217,
+      "valid_silhouette": 0.22743584653987198,
+      "valid_min_size": 50,
+      "valid_max_size": 126
+    },
+    {
+      "k": 8,
+      "valid_sse": 101114.73334383557,
+      "valid_davies_bouldin": 1.810833706450173,
+      "valid_silhouette": 0.21793729601886647,
+      "valid_min_size": 42,
+      "valid_max_size": 119
+    }
+  ],
+  "method_comparison": [
+    {
+      "method": "Original 1024D (Z-score) + K-means",
+      "dims": 1024,
+      "valid_sse": 210931.3709152931,
+      "valid_davies_bouldin": 1.5299310886156807,
+      "valid_silhouette": 0.3031850114090037
+    },
+    {
+      "method": "PCA 41D (90%) + K-means",
+      "dims": 41,
+      "valid_sse": 141322.807266852,
+      "valid_davies_bouldin": 1.265092745070914,
+      "valid_silhouette": 0.35678498813441434
+    },
+    {
+      "method": "PCA 41D (90%) + AHC (Ward)",
+      "dims": 41,
+      "valid_sse": 143741.74630592656,
+      "valid_davies_bouldin": 1.279422191778299,
+      "valid_silhouette": 0.35701917203288147
+    }
+  ],
+  "evaluation_summary": [
+    {
+      "split": "train",
+      "method": "clustering",
+      "k": 3,
+      "n_samples": 5200,
+      "sse": 1114004.3700095303,
+      "sse_std": 0.0,
+      "davies_bouldin": 1.296442893186322,
+      "davies_bouldin_std": 0.0,
+      "silhouette": 0.3511646666138592,
+      "silhouette_std": 0.0,
+      "min_cluster_size": 1358,
+      "max_cluster_size": 1965
+    },
+    {
+      "split": "valid",
+      "method": "clustering",
+      "k": 3,
+      "n_samples": 650,
+      "sse": 141322.807266852,
+      "sse_std": 0.0,
+      "davies_bouldin": 1.265092745070914,
+      "davies_bouldin_std": 0.0,
+      "silhouette": 0.35678498813441434,
+      "silhouette_std": 0.0,
+      "min_cluster_size": 169,
+      "max_cluster_size": 244
+    },
+    {
+      "split": "valid",
+      "method": "random_grouping",
+      "k": 3,
+      "n_samples": 650,
+      "sse": 603099.2382262374,
+      "sse_std": 1437.8877335621223,
+      "davies_bouldin": 29.52614329172182,
+      "davies_bouldin_std": 5.917031723712452,
+      "silhouette": -0.019027318889751378,
+      "silhouette_std": 0.005705337383729643,
+      "min_cluster_size": 169,
+      "max_cluster_size": 244
+    },
+    {
+      "split": "test",
+      "method": "clustering",
+      "k": 3,
+      "n_samples": 650,
+      "sse": 128290.12537707807,
+      "sse_std": 0.0,
+      "davies_bouldin": 1.237724213418572,
+      "davies_bouldin_std": 0.0,
+      "silhouette": 0.36417987364282994,
+      "silhouette_std": 0.0,
+      "min_cluster_size": 170,
+      "max_cluster_size": 243
+    },
+    {
+      "split": "test",
+      "method": "random_grouping",
+      "k": 3,
+      "n_samples": 650,
+      "sse": 587545.2471226552,
+      "sse_std": 1093.2689568374456,
+      "davies_bouldin": 32.74808354928368,
+      "davies_bouldin_std": 6.961317548907081,
+      "silhouette": -0.019585190566631168,
+      "silhouette_std": 0.009542494506327184,
+      "min_cluster_size": 170,
+      "max_cluster_size": 243
+    }
+  ],
+  "clusters": [
+    {
+      "cluster_id": 0,
+      "total_count": 2445,
+      "total_ratio": 0.376154,
+      "train_count": 1965,
+      "valid_count": 237,
+      "test_count": 243,
+      "size_288_count": 0,
+      "size_416_count": 2445,
+      "mean_gray_0_255": 209.89,
+      "mean_distance": 14.022936,
+      "description": "Ảnh màu 416x416 nền pastel đậm/tối hơn"
+    },
+    {
+      "cluster_id": 1,
+      "total_count": 1697,
+      "total_ratio": 0.261077,
+      "train_count": 1358,
+      "valid_count": 169,
+      "test_count": 170,
+      "size_288_count": 1697,
+      "size_416_count": 0,
+      "mean_gray_0_255": 90.58,
+      "mean_distance": 11.603117,
+      "description": "Ảnh xám 288x288 có 2 viền đen trên/dưới, chữ và nền trắng ở giữa"
+    },
+    {
+      "cluster_id": 2,
+      "total_count": 2358,
+      "total_ratio": 0.362769,
+      "train_count": 1877,
+      "valid_count": 244,
+      "test_count": 237,
+      "size_288_count": 0,
+      "size_416_count": 2358,
+      "mean_gray_0_255": 234.0,
+      "mean_distance": 15.282104,
+      "description": "Ảnh màu 416x416 nền trắng/pastel rất sáng (nhiều khoảng sáng)"
+    }
+  ]
+}

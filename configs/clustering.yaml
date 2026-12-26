@@ -1,31 +1,39 @@
-encoder_config: configs/encoder.yaml
-input_manifest: data/canonical/manifest.csv
+canonical_root: data/canonical
 output_root: data/clustering
+results_root: benchmark/results
+
+feature_extraction:
+  method: pixel_32x32_grayscale
+  image_size: [32, 32]
+  grayscale: true
+  pixel_range: "0-255"
+  standardize: zscore
 
 dimensionality_reduction:
   method: PCA
-  n_components: null # TODO Phạm Tuấn Tùng Lâm: chọn trên train và ghi tiêu chí.
+  n_components: 0.90
   whiten: false
 
 clustering:
   method: KMeans
-  candidate_k: [] # TODO: điền tập ứng viên sau khi kiểm tra quy mô canonical train; không cố định K.
-  random_seed: null
-  n_init: null
-  max_iter: null
+  selected_k: 3
+  candidate_k: [2, 3, 4, 5, 6, 7, 8]
+  random_seed: 42
+  n_init: 20
+  max_iter: 300
   fit_splits: [train]
   transform_splits: [valid, test]
 
-materialization:
-  mode: null # TODO: chọn reference, hardlink hoặc copy và ghi hệ quả dung lượng.
-  preserve_image_id: true
-  preserve_annotations: true
-
 diagnostics:
   metrics:
-    - silhouette_score
+    - sse
     - davies_bouldin_index
-    - calinski_harabasz_index
-  report_cluster_counts: true
-  representative_samples: null # TODO: quyết định số ảnh minh họa; không phải benchmark.
-  downstream_validation: true
+    - silhouette_score
+  representative_samples:
+    nearest: 6
+    random: 4
+  random_baseline_runs: 20
+  compare_algorithms:
+    - kmeans_pca
+    - kmeans_original_1024d
+    - ahc_ward_pca
