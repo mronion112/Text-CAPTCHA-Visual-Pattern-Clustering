@@ -1,4 +1,4 @@
-cluster_id,total_count,total_ratio,train_count,valid_count,test_count,size_288_count,size_416_count,mean_gray_0_255,mean_distance
-0,2445,0.376154,1965,237,243,0,2445,209.89,14.022936
-1,1697,0.261077,1358,169,170,1697,0,90.58,11.603117
-2,2358,0.362769,1877,244,237,0,2358,234.0,15.282104
+cluster_id,total_count,total_ratio,size_288_count,size_416_count,mean_gray_0_255,mean_distance
+0,2444,0.376,0,2444,209.89,14.020513
+1,1697,0.261077,1697,0,90.58,11.609121
+2,2359,0.362923,0,2359,234.0,15.322354

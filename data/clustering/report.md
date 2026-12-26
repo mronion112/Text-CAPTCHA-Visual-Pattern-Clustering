@@ -1,83 +1,85 @@
 # Báo cáo Phân cụm Phong cách Ảnh Text CAPTCHA (Giai đoạn 1 của OCR)
 
-> Ngày chạy (UTC): `2026-12-26T16:21:05.656882+00:00` | Nhãn chữ `captcha_text`: **không sử dụng** | Fit Z-score, PCA & K-means: **chỉ trên `train` (5200 ảnh)**.
+> Ngày chạy (UTC): `2026-12-26T17:00:36.409628+00:00` | Nhãn chữ `captcha_text`: **không sử dụng** | Phạm vi: **toàn bộ 6.500 ảnh không nhãn** (không chia train/valid/test).
+
+> **Tóm tắt ngắn gọn:** Báo cáo thực hiện **Giai đoạn 1** của hệ thống OCR theo đúng quy trình sách vở Data Mining trên toàn bộ **6.500 ảnh Text CAPTCHA** (gộp một tập không nhãn duy nhất, không chia train/valid/test): resize `32x32` ảnh xám (`0-255`, `1.024` chiều), chuẩn hóa Z-score, giảm chiều PCA giữ **90,05%** phương sai (còn **`41` chiều**), và phân cụm bằng **K-means (`K = 3`)**. **Tại sao `41` chiều mà không phải 2D/3D?** Vì slide `DM 3 - Statistics and PCA` (Slide 29) yêu cầu giữ **80-90%** phương sai; 2D chỉ giữ **72,8%** nên chỉ dùng để vẽ minh họa. **Tại sao `K = 3`?** Vì `K = 2` chỉ tách 2 kích thước ảnh nguồn (`288x288` và `416x416`), còn `K = 3` là điểm khuỷu tay SSE rõ nhất (giảm **352.601** từ `K=2` sang `3`, sau đó chậm lại còn **129.524** sang `4`) và đạt Dunn **0,2861** (cao nhất ở nhóm `K >= 3` cân đối cụm). Đánh giá bằng đúng **3 chỉ số trong slide `DM3 - Clustering` (Slides 44-45)**: **SSE = 1.387.562,4** (so với Random **5.992.144,0**), **Davies-Bouldin = 1,2905** (so với **102,92**), **Dunn = 0,2861** (so với **0,0067**).
 
 ## 1. Tổng quan bài toán (Study the General Problem of OCR)
 
-**OCR (Optical Character Recognition)** là bài toán phát hiện và nhận diện ký tự từ ảnh thành văn bản. Với **Text CAPTCHA**, OCR gặp khó khăn lớn do dữ liệu đến từ nhiều nguồn có phong cách khác nhau: nền màu hoặc nền trắng, viền đen letterbox, đường gạch cắt ngang/chéo, chấm nhiễu, chữ bị làm mờ hoặc biến dạng.
+**OCR (Optical Character Recognition)** là bài toán phát hiện và nhận diện ký tự từ ảnh thành văn bản. Với **Text CAPTCHA**, OCR gặp khó khăn lớn do dữ liệu đến từ nhiều nguồn có phong cách khác nhau: nền màu hoặc nền trắng, viền đen letterbox, đường gạch cắt ngang hoặc chéo, chấm nhiễu, chữ bị làm mờ hoặc biến dạng.
 
 **Phạm vi của đồ án (đúng trọng tâm môn Data Mining):** Báo cáo này giải quyết **Giai đoạn 1** của hệ thống OCR, gồm **tiền xử lý -> giảm chiều PCA -> phân cụm không giám sát (Visual Pattern Clustering)** để gom các ảnh có phong cách thị giác tương đồng thành từng nhóm trước khi xây dựng bộ đọc chữ chuyên biệt. Báo cáo **chưa thực hiện** bước nhận diện chuỗi text đầu ra (được đặt rõ ở mục 5).
 
 ## 2. Dữ liệu thô (Collect Raw Data)
 
-- **Tổng số ảnh:** **6500 ảnh RGB** (từ 2 nguồn công khai trên Roboflow Universe, giữ nguyên pixel gốc):
-  - Nguồn `288x288`: **1697 ảnh** (ảnh xám có 2 viền đen trên/dưới).
-  - Nguồn `416x416`: **4803 ảnh** (ảnh màu nền trắng hoặc pastel kèm đường gạch và chấm nhiễu).
-- **Chia tập cố định:** `train = 5200` (80%), `valid = 650` (10%), `test = 650` (10%).
+- **Tổng số ảnh:** **6.500 ảnh RGB** (từ 2 nguồn công khai trên Roboflow Universe, giữ nguyên pixel gốc):
+  - Nguồn `288x288`: **1.697 ảnh** (ảnh xám có 2 viền đen trên/dưới).
+  - Nguồn `416x416`: **4.803 ảnh** (ảnh màu nền trắng hoặc pastel kèm đường gạch và chấm nhiễu).
+- **Cách dùng dữ liệu:** Gộp toàn bộ **6.500 ảnh** từ các thư mục có sẵn thành **một tập dữ liệu không nhãn duy nhất** để làm tiền xử lý và phân cụm (đúng `TD-Clustering` / `Labwork 2`). Không chia `train/valid/test` vì giai đoạn này không huấn luyện mô hình phân loại có nhãn.
 - **Nguyên tắc không rò rỉ nhãn:** pipeline chỉ đọc file ảnh `.jpg`, tuyệt đối không đọc `captcha_text` hay file nhãn đáp án.
 
 ## 3. Tiền xử lý & Giảm chiều dữ liệu (Pre-process: Resize, Grayscale, Normalize, PCA)
 
-1. **Resize `32x32` + Grayscale (`0-255`):** chuyển mỗi ảnh về mức xám (`L`, giá trị `0-255`), thu nhỏ về `32x32` (bilinear), rồi trải phẳng thành vector **`1024` chiều** (giống cách biểu diễn ảnh chữ số `Semeion` trong Labwork 2).
-2. **Chuẩn hóa Z-score (`StandardScaler`):** đưa từng chiều pixel về `mean = 0, std = 1`, chỉ fit trên `train`.
-3. **Giảm chiều PCA:** chọn số thành phần chính giữ **90%** phương sai (đúng gợi ý 80-90% trong slide `DM 3`), nén **`1024 -> 41` chiều** (tổng phương sai giữ lại: **`90.08%`**). Để tham chiếu: ngưỡng 80% cần `6` chiều.
+1. **Resize `32x32` + Grayscale (`0-255`):** chuyển mỗi ảnh về mức xám (`L`, giá trị `0-255`), thu nhỏ về `32x32` (bilinear), rồi trải phẳng thành vector **`1.024` chiều** (giống cách biểu diễn ảnh chữ số `Semeion` trong Labwork 2).
+2. **Chuẩn hóa Z-score (`StandardScaler`):** đưa từng chiều pixel về `mean = 0, std = 1` trên toàn bộ **6.500 ảnh**.
+3. **Giảm chiều PCA:** chọn số thành phần chính giữ **90%** phương sai (đúng quy tắc 80-90% trong `DM 3 - Statistics and PCA`, Slide 29), nén **`1.024 -> 41` chiều** (tổng phương sai giữ lại: **90,05%**). Để so sánh: 2D (`PC1+PC2`) chỉ giữ **72,8%** phương sai nên chỉ phù hợp để vẽ biểu đồ 2D, ngưỡng 80% cần `6` chiều.
 
-![Phân tích PCA trên tập train](../../benchmark/results/fig1_pca_analysis.png)
+![Sơ đồ toàn bộ quy trình tiền xử lý và phân cụm](../../benchmark/results/fig0_full_pipeline.png)
+
+![Phân tích PCA trên toàn bộ dữ liệu](../../benchmark/results/fig1_pca_analysis.png)
 
 ## 4. Thuật toán chính & Kết quả phân cụm (Main Algorithm & Results)
 
-Thuật toán chính là **K-means** (`init='k-means++'`, `n_init=20`, `max_iter=300`, `random_state=42`), đánh giá bằng **3 chỉ số cốt lõi dễ giải thích**:
-- **SSE (Sum of Squared Errors):** tổng bình phương khoảng cách từ mỗi điểm tới tâm cụm (`sum ||x_i - w_{c_i}||^2`), **càng thấp càng tốt** (dùng để xem điểm khuỷu tay Elbow).
-- **Davies-Bouldin Index (DB):** mức chồng lấn giữa các cụm (có trong slide `DM3 - Clustering`), **càng thấp càng tốt**.
-- **Silhouette Score:** mức gắn kết trong cụm so với cụm gần nhất (từ `-1` đến `1`), **càng cao càng tốt**.
+Thuật toán chính là **K-means** (`init='k-means++'`, `n_init=20`, `max_iter=300`, `random_state=42`), đánh giá bằng đúng **3 chỉ số nội bộ có trong slide `DM3 - Clustering` (Slides 44-45)**:
+- **SSE (Sum of Squared Errors):** tổng bình phương khoảng cách từ mỗi điểm tới tâm cụm (`sum_i ||x_i - w_{c_i}||^2`), **càng thấp càng tốt** (dùng để tìm điểm khuỷu tay Elbow).
+- **Davies-Bouldin Index (DB):** tỷ lệ độ phân tán nội cụm trên khoảng cách giữa các tâm cụm, **càng thấp càng tốt**.
+- **Dunn Index:** tỷ lệ giữa khoảng cách nhỏ nhất giữa hai tâm cụm và đường kính lớn nhất của một cụm (`min_{i!=j} ||w_i - w_j|| / max_l max_{x,y in C_l} ||x - y||`), **càng cao càng tốt**.
 
-### 4.1. Chọn số cụm `K` (trên tập `valid`, chưa đụng `test`)
+### 4.1. Chọn số cụm `K` (trên toàn bộ 6.500 ảnh)
 
-| K | Valid SSE (↓) | Valid Davies-Bouldin (↓) | Valid Silhouette (↑) | Min-Max |
+| K | SSE (↓) | Davies-Bouldin (↓) | Dunn Index (↑) | Min-Max |
 |---:|---:|---:|---:|---|
-| 2 | 178793.2 | 0.4909 | 0.6472 | 169-481 |
-| **3** | 141322.8 | 1.2651 | 0.3568 | 169-244 |
-| 4 | 128947.8 | 1.2443 | 0.2981 | 82-244 |
-| 5 | 116131.4 | 1.3768 | 0.2896 | 82-205 |
-| 6 | 109758.5 | 1.6047 | 0.2250 | 82-141 |
-| 7 | 104518.5 | 1.6630 | 0.2274 | 50-126 |
-| 8 | 101114.7 | 1.8108 | 0.2179 | 42-119 |
+| 2 | 1.740.163,5 | 0,4886 | 0,9389 | 1697-4803 |
+| **3** | 1.387.562,4 | 1,2905 | 0,2861 | 1697-2444 |
+| 4 | 1.258.038,7 | 1,2712 | 0,2861 | 792-2444 |
+| 5 | 1.138.837,2 | 1,3881 | 0,2727 | 753-2193 |
+| 6 | 1.072.323,3 | 1,6245 | 0,1958 | 704-1519 |
+| 7 | 1.024.886,7 | 1,6992 | 0,1807 | 459-1344 |
+| 8 | 992.003,5 | 1,8411 | 0,1760 | 387-1266 |
 
-![Chọn K trên tập valid](../../benchmark/results/fig2_k_selection.png)
+![Chọn K bằng SSE, Davies-Bouldin và Dunn Index](../../benchmark/results/fig2_k_selection.png)
 
-Lý do chọn **`K = 3`**: `K = 2` chỉ tách thô 2 độ phân giải nguồn (`288x288` vs `416x416`). Từ `K >= 3`, **`K = 3`** đạt Silhouette cao nhất và Davies-Bouldin gần thấp nhất trong khi kích thước cụm vẫn rất cân đối, và tách thêm được nhóm nền sáng vs nền pastel đậm bên trong nguồn `416x416`.
+Lý do chọn **`K = 3`**: `K = 2` chỉ tách thô 2 độ phân giải nguồn (`288x288` vs `416x416`). Từ `K >= 3`, **`K = 3`** là điểm khuỷu tay (Elbow) rõ nhất trên đồ thị SSE (giảm **352.601** từ `K=2->3`, rồi giảm chậm lại còn **129.524** từ `K=3->4`), đạt **Dunn Index 0,2861** (ngang `K = 4` ở mức 4 chữ số thập phân nhưng `K = 4` bị tách lẻ thành cụm nhỏ 792 ảnh), giữ **Davies-Bouldin** ở mức thấp và kích thước 3 cụm cân đối, đồng thời tách thêm được nhóm nền sáng vs nền pastel đậm bên trong nguồn `416x416`.
 
-### 4.2. So sánh ngắn gọn trên tập `valid` (`K = 3`)
+### 4.2. So sánh các cách biểu diễn và thuật toán (`K = 3`, 6.500 ảnh)
 
-| Phương pháp | Số chiều | Valid SSE (↓) | Valid DB (↓) | Valid Silhouette (↑) |
+| Phương pháp | Số chiều | SSE (↓) | Davies-Bouldin (↓) | Dunn Index (↑) |
 |---|---:|---:|---:|---:|
-| `Original 1024D (Z-score) + K-means` | 1024 | 210931.4 | 1.5299 | 0.3032 |
-| `PCA 41D (90%) + K-means` | 41 | 141322.8 | 1.2651 | 0.3568 |
-| `PCA 41D (90%) + AHC (Ward)` | 41 | 143741.7 | 1.2794 | 0.3570 |
+| `Original 1024D (Z-score) + K-means` | 1024 | 2.049.834,6 | 1,5595 | 0,2571 |
+| `PCA 2D + K-means` | 2 | 243.541,7 | 0,4447 | 0,4873 |
+| **`PCA 41D (90%) + K-means`** | 41 | 1.387.562,4 | 1,2905 | 0,2861 |
+| `PCA 41D (90%) + AHC (Ward)` | 41 | 1.450.302,4 | 1,3466 | 0,2784 |
 
-Nhận xét: sau khi giảm từ `1024` xuống `41` chiều bằng PCA, K-means cải thiện rõ cả Davies-Bouldin lẫn Silhouette so với chạy trực tiếp trên `1024D`, và cho kết quả tương đương AHC (Ward) với tốc độ nhanh hơn.
+Nhận xét: không gian `2D` (`PC1+PC2`) cho SSE/DB/Dunn thấp/cao hơn về mặt con số vì **chỉ giữ 72,8% phương sai** (đã lược bỏ 27,2% thông tin ảnh nên khoảng cách Euclidean ngắn lại, không nên so trực tiếp độ lớn SSE giữa các số chiều khác nhau). Theo quy tắc **80-90%** của slide `DM 3` (Slide 29), **`PCA 41D (90%) + K-means`** vừa giảm mạnh SSE, Davies-Bouldin và tăng Dunn rõ rệt so với chạy trực tiếp trên `1024D`, vừa giữ đủ thông tin ảnh; đồng thời cho kết quả tốt hơn `AHC (Ward)` trên cùng `41D` với tốc độ nhanh hơn.
 
-### 4.3. Kết quả chính thức (`train` / `valid` / `test`) và so sánh `Random Grouping`
+### 4.3. So sánh `PCA + K-means (K = 3)` với `Random Grouping` (6.500 ảnh)
 
-| Split | Phương pháp | K | SSE (↓) | Davies-Bouldin (↓) | Silhouette (↑) | Ghi chú |
-|---|---|---:|---:|---:|---:|---|
-| `train` | `clustering` | 3 | 1114004.4 | 1.2964 | 0.3512 | Fit Z-score + PCA + K-means chỉ trên train |
-| `valid` | `clustering` | 3 | 141322.8 | 1.2651 | 0.3568 | Fit Z-score + PCA + K-means chỉ trên train |
-| `valid` | `random_grouping` | 3 | 603099.2 ± 1437.9 | 29.5261 ± 5.9170 | -0.0190 ± 0.0057 | Trung bình 20 lần chia ngẫu nhiên (cùng kích thước cụm) |
-| `test` | `clustering` | 3 | 128290.1 | 1.2377 | 0.3642 | Fit Z-score + PCA + K-means chỉ trên train |
-| `test` | `random_grouping` | 3 | 587545.2 ± 1093.3 | 32.7481 ± 6.9613 | -0.0196 ± 0.0095 | Trung bình 20 lần chia ngẫu nhiên (cùng kích thước cụm) |
+| Phương pháp | K | SSE (↓) | Davies-Bouldin (↓) | Dunn Index (↑) | Ghi chú |
+|---|---:|---:|---:|---:|---|
+| `clustering` | 3 | 1.387.562,4 | 1,2905 | 0,2861 | Fit Z-score + PCA 41D + K-means trên toàn bộ ảnh |
+| `random_grouping` | 3 | 5.992.144,0 ± 776,8 | 102,9202 ± 23,1395 | 0,0067 ± 0,0018 | Trung bình 20 lần chia ngẫu nhiên (cùng kích thước cụm) |
 
-Trên tập `test` giữ riêng, phân cụm `PCA + K-means` giảm SSE từ **587545.2** xuống **128290.1**, giảm Davies-Bouldin từ **32.75** xuống **1.2377**, và tăng Silhouette từ **-0.0196** lên **0.3642** (tương đồng với `valid`: Sil **0.3568** vs Random **-0.0190**).
+Trên toàn bộ **6.500 ảnh**, phân cụm `PCA + K-means` giảm SSE từ **5.992.144,0** xuống **1.387.562,4**, giảm Davies-Bouldin từ **102,92** xuống **1,2905**, và tăng Dunn Index từ **0,0067** lên **0,2861**, chứng tỏ thuật toán gom cụm thực sự tìm được cấu trúc chứ không chia ngẫu nhiên.
 
 ![So sánh Clustering vs Random Grouping](../../benchmark/results/fig3_clustering_vs_random.png)
 
 ### 4.4. Tóm tắt 3 cụm phát hiện được
 
-| Cụm | Tổng ảnh | Tỷ lệ | Train | Valid | Test | 288x288 | 416x416 | Độ sáng TB (0-255) | Mô tả trực quan |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `00` | 2445 | 37.6% | 1965 | 237 | 243 | 0 | 2445 | 209.9 | Ảnh màu 416x416 nền pastel đậm/tối hơn |
-| `01` | 1697 | 26.1% | 1358 | 169 | 170 | 1697 | 0 | 90.6 | Ảnh xám 288x288 có 2 viền đen trên/dưới, chữ và nền trắng ở giữa |
-| `02` | 2358 | 36.3% | 1877 | 244 | 237 | 0 | 2358 | 234.0 | Ảnh màu 416x416 nền trắng/pastel rất sáng (nhiều khoảng sáng) |
+| Cụm | Tổng ảnh | Tỷ lệ | 288x288 | 416x416 | Độ sáng TB (0-255) | Mô tả trực quan |
+|---:|---:|---:|---:|---:|---:|---|
+| `00` | 2.444 | 37,6% | 0 | 2.444 | 209,9 | Ảnh màu 416x416 nền pastel đậm/tối hơn |
+| `01` | 1.697 | 26,1% | 1.697 | 0 | 90,6 | Ảnh xám 288x288 có 2 viền đen trên/dưới, chữ và nền trắng ở giữa |
+| `02` | 2.359 | 36,3% | 0 | 2.359 | 234,0 | Ảnh màu 416x416 nền trắng/pastel rất sáng (nhiều khoảng sáng) |
 
 ![Ảnh đại diện các cụm](../../benchmark/results/fig4_cluster_overview.png)
 
@@ -93,5 +95,5 @@ Quan sát trực tiếp `../../benchmark/results/fig4_cluster_overview.png`, bi�
 ### 3 hướng cải thiện đề xuất (ngoài phạm vi chạy chính)
 
 1. **Thay vector pixel `32x32` bằng mô hình trích xuất đặc trưng ảnh sâu:** Ví dụ **DINOv2 (`ViT-S/14`)** mã hóa mỗi ảnh thành vector đặc trưng **`384` chiều** (lưu ý: không phải `583` chiều), giúp nắm bắt hình dạng, đường gạch và độ mờ bất biến hơn với vị trí ký tự.
-2. **Chuẩn hóa viền đen letterbox ở nguồn `288x288`:** Cắt bỏ phần viền đen thừa trên/dưới trước khi đưa vào trích xuất đặc trưng để thuật toán tập trung vào vùng chứa chữ.
+2. **Chuẩn hóa viền đen letterbox và bổ sung đặc trưng màu/texture:** Cắt bỏ phần viền đen thừa trên/dưới ở nguồn `288x288` và kết hợp thêm histogram màu/đặc trưng kết cấu để mô tả nhiễu tốt hơn.
 3. **Hoàn thiện pipeline OCR đầu ra chuỗi text:** Sau khi có cụm phong cách ảnh ổn định, bổ sung dữ liệu tọa độ ký tự (hoặc thuật toán tách ký tự) và mô hình phân loại có nhãn (Classification) cho từng cụm để xuất ra chuỗi text CAPTCHA hoàn chỉnh.
