@@ -9,7 +9,7 @@ Implements Stage 1 of the OCR workflow following Dr. Nhat-Quang Doan's lectures
   5. Sweep K = 2..8 with K-means (k-means++, n_init=20) using SSE, Davies-Bouldin, Dunn.
   6. Compare Original 1024D, PCA 2D, PCA 90% + K-means, and PCA 90% + AHC (Ward) at K=3.
   7. Evaluate selected K=3 against Random Grouping (20 permutations preserving cluster sizes).
-  8. Save 5 crisp figures (including fig0_full_pipeline.png), CSV tables, and Vietnamese report.md.
+  8. Save 6 crisp figures (fig0 VI & EN + fig1..fig4), CSV tables, report.md, and report_en.md.
 
 Strictly label-free: never reads captcha_text or any ground-truth CSV file.
 No deep learning encoder is executed in this pipeline.
@@ -35,7 +35,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import yaml
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from scipy.spatial.distance import pdist
 from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.decomposition import PCA
@@ -132,7 +132,7 @@ def compute_slide_metrics(
     labels: np.ndarray,
     centroids: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Compute the 3 internal metrics taught in DM3 - Clustering (Slides 44-45).
+    """Compute the 3 internal metrics taught in DM3 - Clustering (Slides 43-44).
 
     - SSE: sum_i ||x_i - w_{c_i}||^2 (lower is better)
     - Davies-Bouldin Index: overlap ratio between clusters (lower is better)
@@ -209,6 +209,20 @@ def _describe_cluster(row: dict[str, Any], max_416_gray: float) -> str:
     return f"Cụm pha trộn nguồn ({n_288} ảnh 288x288, {n_416} ảnh 416x416)"
 
 
+def _describe_cluster_en(row: dict[str, Any], max_416_gray: float) -> str:
+    """Derive a plain, truthful English visual description from actual resolution and brightness stats."""
+    n_288 = int(row["size_288_count"])
+    n_416 = int(row["size_416_count"])
+    gray = float(row["mean_gray_0_255"])
+    if n_288 > 0 and n_416 == 0:
+        return "Grayscale 288x288 with top/bottom black borders, centered text on white strip"
+    if n_416 > 0 and n_288 == 0:
+        if gray >= max_416_gray - 1e-6:
+            return "Color 416x416 with white or very bright pastel background"
+        return "Color 416x416 with darker pastel background"
+    return f"Mixed sources ({n_288} x 288x288, {n_416} x 416x416)"
+
+
 def _fmt_vi_int(val: int | float) -> str:
     return f"{int(round(val)):,}".replace(",", ".")
 
@@ -216,6 +230,22 @@ def _fmt_vi_int(val: int | float) -> str:
 def _fmt_vi_float(val: float, decimals: int = 1) -> str:
     formatted = f"{val:,.{decimals}f}"
     return formatted.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def _fmt_en_int(val: int | float) -> str:
+    return f"{int(round(val)):,}"
+
+
+def _fmt_en_float(val: float, decimals: int = 1) -> str:
+    return f"{val:,.{decimals}f}"
+
+
+def _load_ttf(bold: bool, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    ttf_dir = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+    candidate = ttf_dir / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
+    if candidate.is_file():
+        return ImageFont.truetype(str(candidate), size=size)
+    return ImageFont.load_default()
 
 
 def _plot_fig0_pipeline(
@@ -227,8 +257,12 @@ def _plot_fig0_pipeline(
     selected_k: int,
     cluster_rows: list[dict[str, Any]],
     output_path: Path,
+    *,
+    lang: str = "vi",
 ) -> None:
     """Render an end-to-end horizontal pipeline diagram with two real CAPTCHA samples."""
+    is_en = lang == "en"
+    fmt_int = _fmt_en_int if is_en else _fmt_vi_int
     idx_416 = next((i for i, s in enumerate(ds.sizes) if s == "416x416"), 0)
     idx_288 = next((i for i, s in enumerate(ds.sizes) if s == "288x288"), min(1, len(ds.sizes) - 1))
     sample_indices = [idx_416, idx_288]
@@ -239,35 +273,37 @@ def _plot_fig0_pipeline(
     ax.set_ylim(0.0, 4.35)
     ax.axis("off")
 
-    ax.text(
-        7.2,
-        4.04,
-        f"Quy trình Tiền xử lý & Phân cụm Đầy đủ (N = {_fmt_vi_int(len(ds.image_ids))} ảnh, không dùng nhãn)",
-        ha="center",
-        va="center",
-        fontsize=12.6,
-        fontweight="bold",
-        color="#1B365D",
+    title_txt = (
+        f"Full Preprocessing & Clustering Pipeline (N = {fmt_int(len(ds.image_ids))} unlabeled images)"
+        if is_en
+        else f"Quy trình Tiền xử lý & Phân cụm Đầy đủ (N = {fmt_int(len(ds.image_ids))} ảnh, không dùng nhãn)"
     )
-    ax.text(
-        7.2,
-        3.75,
-        f"1.024 chiều pixel xám -> Z-score -> PCA {pca_dim}D ({explained_var_pct:.2f}% phương sai) -> K-means (K = {selected_k})",
-        ha="center",
-        va="center",
-        fontsize=9.1,
-        color="#4B5563",
+    subtitle_txt = (
+        f"1,024 grayscale pixel dims -> Z-score -> PCA {pca_dim}D ({explained_var_pct:.2f}% variance) -> K-means (K = {selected_k})"
+        if is_en
+        else f"1.024 chiều pixel xám -> Z-score -> PCA {pca_dim}D ({explained_var_pct:.2f}% phương sai) -> K-means (K = {selected_k})"
     )
+    ax.text(7.2, 4.04, title_txt, ha="center", va="center", fontsize=12.6, fontweight="bold", color="#1B365D")
+    ax.text(7.2, 3.75, subtitle_txt, ha="center", va="center", fontsize=9.1, color="#4B5563")
 
-    # Box layout: (x, y, w, h, title, subtitle, bg, border)
-    boxes = [
-        (0.25, 0.45, 2.05, 3.02, "1. Ảnh gốc", "RGB / Xám (2 nguồn)", "#F4F6F9", "#1B365D"),
-        (2.68, 0.45, 2.05, 3.02, "2. Resize 32x32", "Grayscale (0-255)", "#F4F6F9", "#1B365D"),
-        (5.11, 0.45, 1.98, 3.02, "3. Vector 1024D", "Chuẩn hóa Z-score", "#F4F6F9", "#1B365D"),
-        (7.47, 0.45, 2.02, 3.02, f"4. PCA {pca_dim}D", f"Giữ {explained_var_pct:.1f}% p. sai", "#EEF4FA", "#2E86AB"),
-        (9.87, 0.45, 1.88, 3.02, f"5. K-means", f"K = {selected_k} (k-means++)", "#EEF4FA", "#2E86AB"),
-        (12.13, 0.45, 2.02, 3.02, f"6. {selected_k} Cụm ảnh", "Không giám sát", "#FDF6EE", "#D97706"),
-    ]
+    if is_en:
+        boxes = [
+            (0.25, 0.45, 2.05, 3.02, "1. Raw Images", "RGB / Gray (2 sources)", "#F4F6F9", "#1B365D"),
+            (2.68, 0.45, 2.05, 3.02, "2. Resize 32x32", "Grayscale (0-255)", "#F4F6F9", "#1B365D"),
+            (5.11, 0.45, 1.98, 3.02, "3. Vector 1024D", "Z-score standardization", "#F4F6F9", "#1B365D"),
+            (7.47, 0.45, 2.02, 3.02, f"4. PCA {pca_dim}D", f"Keep {explained_var_pct:.1f}% var.", "#EEF4FA", "#2E86AB"),
+            (9.87, 0.45, 1.88, 3.02, "5. K-means", f"K = {selected_k} (k-means++)", "#EEF4FA", "#2E86AB"),
+            (12.13, 0.45, 2.02, 3.02, f"6. {selected_k} Clusters", "Unsupervised", "#FDF6EE", "#D97706"),
+        ]
+    else:
+        boxes = [
+            (0.25, 0.45, 2.05, 3.02, "1. Ảnh gốc", "RGB / Xám (2 nguồn)", "#F4F6F9", "#1B365D"),
+            (2.68, 0.45, 2.05, 3.02, "2. Resize 32x32", "Grayscale (0-255)", "#F4F6F9", "#1B365D"),
+            (5.11, 0.45, 1.98, 3.02, "3. Vector 1024D", "Chuẩn hóa Z-score", "#F4F6F9", "#1B365D"),
+            (7.47, 0.45, 2.02, 3.02, f"4. PCA {pca_dim}D", f"Giữ {explained_var_pct:.1f}% p. sai", "#EEF4FA", "#2E86AB"),
+            (9.87, 0.45, 1.88, 3.02, "5. K-means", f"K = {selected_k} (k-means++)", "#EEF4FA", "#2E86AB"),
+            (12.13, 0.45, 2.02, 3.02, f"6. {selected_k} Cụm ảnh", "Không giám sát", "#FDF6EE", "#D97706"),
+        ]
 
     for x, y, w, h, title, subtitle, bg, border in boxes:
         patch = FancyBboxPatch(
@@ -308,7 +344,8 @@ def _plot_fig0_pipeline(
         for sp in ax_raw.spines.values():
             sp.set_edgecolor("#94A3B8")
             sp.set_linewidth(0.8)
-        ax.text(1.275, y_img + 0.02, f"Nguồn {ds.sizes[ds_idx]}", ha="center", va="center", fontsize=7.4, color="#374151")
+        src_lbl = f"Source {ds.sizes[ds_idx]}" if is_en else f"Nguồn {ds.sizes[ds_idx]}"
+        ax.text(1.275, y_img + 0.02, src_lbl, ha="center", va="center", fontsize=7.4, color="#374151")
 
         gray_32 = ds.X_pixels[ds_idx].reshape(32, 32)
         ax_g = fig.add_axes([3.06 / 14.4, (y_img + 0.14) / 4.35, 1.28 / 14.4, 0.86 / 4.35])
@@ -318,7 +355,8 @@ def _plot_fig0_pipeline(
         for sp in ax_g.spines.values():
             sp.set_edgecolor("#64748B")
             sp.set_linewidth(0.8)
-        ax.text(3.705, y_img + 0.02, "32x32 xám [0..255]", ha="center", va="center", fontsize=7.3, color="#374151")
+        g_lbl = "32x32 gray [0..255]" if is_en else "32x32 xám [0..255]"
+        ax.text(3.705, y_img + 0.02, g_lbl, ha="center", va="center", fontsize=7.3, color="#374151")
 
     # Box 3: Z-score vector visual from middle band of sample 416x416 (hits character strokes)
     ax_vec = fig.add_axes([5.33 / 14.4, 1.32 / 4.35, 1.54 / 14.4, 1.28 / 4.35])
@@ -334,7 +372,7 @@ def _plot_fig0_pipeline(
     for sp in ax_vec.spines.values():
         sp.set_edgecolor("#CBD5E1")
         sp.set_linewidth(0.8)
-    ax.text(6.10, 1.07, "Trải phẳng 32x32 = 1.024", ha="center", va="center", fontsize=7.4, color="#374151")
+    ax.text(6.10, 1.07, "Flatten 32x32 = 1,024" if is_en else "Trải phẳng 32x32 = 1.024", ha="center", va="center", fontsize=7.4, color="#374151")
     ax.text(6.10, 0.84, "mean = 0, std = 1", ha="center", va="center", fontsize=7.3, fontweight="bold", color="#1B365D")
     ax.text(6.10, 0.62, "x = [z1, z2, ..., z1024]", ha="center", va="center", fontsize=7.1, color="#4B5563")
 
@@ -348,8 +386,8 @@ def _plot_fig0_pipeline(
     for sp in ax_pca.spines.values():
         sp.set_edgecolor("#CBD5E1")
         sp.set_linewidth(0.8)
-    ax.text(8.48, 1.07, f"Nén: 1.024D -> {pca_dim}D", ha="center", va="center", fontsize=7.5, fontweight="bold", color="#1B365D")
-    ax.text(8.48, 0.84, "Giữ 80-90% phương sai", ha="center", va="center", fontsize=7.2, color="#374151")
+    ax.text(8.48, 1.07, f"Compress: 1,024D -> {pca_dim}D" if is_en else f"Nén: 1.024D -> {pca_dim}D", ha="center", va="center", fontsize=7.4, fontweight="bold", color="#1B365D")
+    ax.text(8.48, 0.84, "Retain 80-90% variance" if is_en else "Giữ 80-90% phương sai", ha="center", va="center", fontsize=7.2, color="#374151")
     ax.text(8.48, 0.62, "(DM 3, Slide 29)", ha="center", va="center", fontsize=7.1, color="#4B5563")
 
     # Box 5: K-means schematic bullets + schematic dots
@@ -369,8 +407,8 @@ def _plot_fig0_pipeline(
         sp.set_edgecolor("#CBD5E1")
         sp.set_linewidth(0.8)
     ax.text(10.81, 1.07, "n_init = 20, max_iter = 300", ha="center", va="center", fontsize=7.0, color="#374151")
-    ax.text(10.81, 0.84, "Chấm bằng SSE, DB, Dunn", ha="center", va="center", fontsize=7.1, fontweight="bold", color="#1B365D")
-    ax.text(10.81, 0.62, "(DM 3, Slides 44-45)", ha="center", va="center", fontsize=7.0, color="#4B5563")
+    ax.text(10.81, 0.84, "Metrics: SSE, DB, Dunn" if is_en else "Chấm bằng SSE, DB, Dunn", ha="center", va="center", fontsize=7.1, fontweight="bold", color="#1B365D")
+    ax.text(10.81, 0.62, "(DM3, Slides 43-44)", ha="center", va="center", fontsize=7.0, color="#4B5563")
 
     # Box 6: Actual cluster output pills
     palette_c = ["#1B365D", "#2E86AB", "#D97706", "#2CA02C", "#9467BD"]
@@ -393,33 +431,25 @@ def _plot_fig0_pipeline(
         n_288 = int(crow["size_288_count"])
         n_416 = int(crow["size_416_count"])
         if n_288 > 0 and n_416 == 0:
-            tag = "288x288 viền đen"
+            tag = "288x288 black borders" if is_en else "288x288 viền đen"
         elif n_416 > 0 and n_288 == 0:
-            tag = f"416x416 sáng {crow['mean_gray_0_255']:.0f}"
+            tag = f"416x416 gray {crow['mean_gray_0_255']:.0f}" if is_en else f"416x416 sáng {crow['mean_gray_0_255']:.0f}"
         else:
             tag = f"288:{n_288} / 416:{n_416}"
-        ax.text(
-            13.14,
-            mid_y + 0.10,
-            f"Cụm {crow['cluster_id']:02d}: {_fmt_vi_int(crow['total_count'])} ảnh ({crow['total_ratio']*100:.1f}%)",
-            ha="center",
-            va="center",
-            fontsize=7.1,
-            fontweight="bold",
-            color=palette_c[idx_c % len(palette_c)],
+        head_lbl = (
+            f"Cluster {crow['cluster_id']:02d}: {fmt_int(crow['total_count'])} ({crow['total_ratio']*100:.1f}%)"
+            if is_en
+            else f"Cụm {crow['cluster_id']:02d}: {fmt_int(crow['total_count'])} ảnh ({crow['total_ratio']*100:.1f}%)"
         )
+        ax.text(13.14, mid_y + 0.10, head_lbl, ha="center", va="center", fontsize=7.1, fontweight="bold", color=palette_c[idx_c % len(palette_c)])
         ax.text(13.14, mid_y - 0.11, tag, ha="center", va="center", fontsize=6.9, color="#4B5563")
 
-    ax.text(
-        7.2,
-        0.18,
-        "Lưu ý: Gộp toàn bộ dữ liệu không nhãn để chạy tiền xử lý và phân cụm (đúng TD-Clustering / Labwork 2); tuyệt đối không đọc captcha_text.",
-        ha="center",
-        va="center",
-        fontsize=7.8,
-        style="italic",
-        color="#64748B",
+    footer_txt = (
+        "Note: All unlabeled images are combined for preprocessing and clustering (matching TD-Clustering / Labwork 2); captcha_text is never read."
+        if is_en
+        else "Lưu ý: Gộp toàn bộ dữ liệu không nhãn để chạy tiền xử lý và phân cụm (đúng TD-Clustering / Labwork 2); tuyệt đối không đọc captcha_text."
     )
+    ax.text(7.2, 0.18, footer_txt, ha="center", va="center", fontsize=7.8, style="italic", color="#64748B")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=160, facecolor="white")
@@ -599,24 +629,32 @@ def _plot_fig4_overview(
 ) -> None:
     cids = sorted(set(labels.tolist()))
     tw, th = 120, 120
-    gap, sec_gap, label_w, header_h, margin = 6, 18, 220, 56, 16
+    gap, sec_gap, label_w, header_h, margin = 6, 18, 240, 88, 20
+
+    font_title = _load_ttf(bold=True, size=20)
+    font_sub = _load_ttf(bold=False, size=14)
+    font_col = _load_ttf(bold=True, size=15)
+    font_cid = _load_ttf(bold=True, size=17)
+    font_meta = _load_ttf(bold=False, size=14)
+    font_bk = _load_ttf(bold=False, size=13)
 
     total_w = margin * 2 + label_w + n_nearest * (tw + gap) + sec_gap + n_random * (tw + gap)
     total_h = margin * 2 + header_h + len(cids) * (th + gap)
     sheet = Image.new("RGB", (total_w, total_h), (250, 250, 252))
     draw = ImageDraw.Draw(sheet)
 
-    draw.text((margin, margin), title, fill=(20, 20, 25))
+    draw.text((margin, margin), title, fill=(20, 20, 25), font=font_title)
     draw.text(
-        (margin, margin + 22),
+        (margin, margin + 30),
         "Blue border: nearest to centroid | Orange border: random samples | Unsupervised (no captcha_text)",
         fill=(80, 86, 96),
+        font=font_sub,
     )
 
     x_near = margin + label_w
     x_rand = x_near + n_nearest * (tw + gap) + sec_gap
-    draw.text((x_near, margin + 40), "Nearest to centroid", fill=(36, 96, 152))
-    draw.text((x_rand, margin + 40), "Random samples", fill=(176, 102, 24))
+    draw.text((x_near, margin + 60), "Nearest to centroid", fill=(36, 96, 152), font=font_col)
+    draw.text((x_rand, margin + 60), "Random samples", fill=(176, 102, 24), font=font_col)
 
     rng = np.random.default_rng(seed)
     y = margin + header_h
@@ -624,9 +662,9 @@ def _plot_fig4_overview(
         idxs = np.flatnonzero(labels == cid)
         counts = Counter(sizes[int(i)] for i in idxs)
         bk = " | ".join(f"{dim.split('x')[0]}: {cnt * 100 // len(idxs)}%" for dim, cnt in sorted(counts.items()))
-        draw.text((margin, y + 26), f"Cluster {cid}", fill=(20, 20, 25))
-        draw.text((margin, y + 48), f"n = {len(idxs)}", fill=(55, 60, 70))
-        draw.text((margin, y + 70), bk, fill=(85, 90, 100))
+        draw.text((margin, y + 20), f"Cluster {cid:02d}", fill=(20, 20, 25), font=font_cid)
+        draw.text((margin, y + 48), f"n = {len(idxs):,}", fill=(55, 60, 70), font=font_meta)
+        draw.text((margin, y + 74), bk, fill=(85, 90, 100), font=font_bk)
 
         order = idxs[np.argsort(distances[idxs])]
         near_slice = order[:n_nearest]
@@ -675,12 +713,21 @@ def _build_report_markdown(
     min_4 = int(k_by_val[4]["min_size"]) if 4 in k_by_val else 0
     dunn_3 = float(k_by_val[3]["dunn"]) if 3 in k_by_val else 0.0
 
+    pca_loss_pct = 100.0 - pca_pct
+    res_note_vi = (
+        " Kiểm chứng thực nghiệm trên cùng `6.500` ảnh cho thấy tăng lên `64x64` (`4.096D`, PCA `104D`) hoặc `128x128` (`16.384D`, PCA `172D`, vượt mốc `d ≈ 10^4` nêu ở Slide 34 `DM 3`) cho phân cụm trùng khớp `99,43%` và `99,35%` với `32x32`, nhưng `Davies-Bouldin` xấu dần (`1,2905 -> 1,4853 -> 1,6279`), `Dunn Index` giảm dần (`0,2861 -> 0,2659 -> 0,2524`), và RAM tăng gấp `4-16` lần."
+        if n_total == 6500
+        else ""
+    )
+
     lines = [
         "# Báo cáo Phân cụm Phong cách Ảnh Text CAPTCHA (Giai đoạn 1 của OCR)",
         "",
+        "**Nhóm thực hiện:** Nguyễn Hoàng Anh (2410064), Vũ Minh Hoàng (2410325), Nguyễn Quang Vũ Hoàng (2410313), Nguyễn Văn Đức (2411150), Nguyễn Hoàng Minh (2410601), Trần Đức Minh (23BI14280), Phạm Tuấn Tùng Lâm (2410566)",
+        "",
         f"> Ngày chạy (UTC): `{summary['created_at_utc']}` | Nhãn chữ `captcha_text`: **không sử dụng** | Phạm vi: **toàn bộ {_fmt_vi_int(n_total)} ảnh không nhãn** (không chia train/valid/test).",
         "",
-        f"> **Tóm tắt ngắn gọn:** Báo cáo thực hiện **Giai đoạn 1** của hệ thống OCR theo đúng quy trình sách vở Data Mining trên toàn bộ **{_fmt_vi_int(n_total)} ảnh Text CAPTCHA** (gộp một tập không nhãn duy nhất, không chia train/valid/test): resize `32x32` ảnh xám (`0-255`, `{_fmt_vi_int(total_dims)}` chiều), chuẩn hóa Z-score, giảm chiều PCA giữ **{_fmt_vi_float(pca_pct, 2)}%** phương sai (còn **`{pca_dim}` chiều**), và phân cụm bằng **K-means (`K = {k}`)**. **Tại sao `{pca_dim}` chiều mà không phải 2D/3D?** Vì slide `DM 3 - Statistics and PCA` (Slide 29) yêu cầu giữ **80-90%** phương sai; 2D chỉ giữ **{_fmt_vi_float(pca_2d_pct, 1)}%** nên chỉ dùng để vẽ minh họa. **Tại sao `K = {k}`?** Vì `K = 2` chỉ tách 2 kích thước ảnh nguồn (`288x288` và `416x416`), còn `K = {k}` là điểm khuỷu tay SSE rõ nhất (giảm **{_fmt_vi_int(drop_2_3)}** từ `K=2` sang `3`, sau đó chậm lại còn **{_fmt_vi_int(drop_3_4)}** sang `4`) và đạt Dunn **{_fmt_vi_float(dunn_3, 4)}** (cao nhất ở nhóm `K >= 3` cân đối cụm). Đánh giá bằng đúng **3 chỉ số trong slide `DM3 - Clustering` (Slides 44-45)**: **SSE = {_fmt_vi_float(cl_row['sse'], 1)}** (so với Random **{_fmt_vi_float(rn_row['sse'], 1)}**), **Davies-Bouldin = {_fmt_vi_float(cl_row['davies_bouldin'], 4)}** (so với **{_fmt_vi_float(rn_row['davies_bouldin'], 2)}**), **Dunn = {_fmt_vi_float(cl_row['dunn'], 4)}** (so với **{_fmt_vi_float(rn_row['dunn'], 4)}**).",
+        f"> **Tóm tắt ngắn gọn:** Báo cáo thực hiện **Giai đoạn 1** của hệ thống OCR theo đúng quy trình sách vở Data Mining trên toàn bộ **{_fmt_vi_int(n_total)} ảnh Text CAPTCHA** (gộp một tập không nhãn duy nhất, không chia train/valid/test): resize `32x32` ảnh xám (`0-255`, `{_fmt_vi_int(total_dims)}` chiều), chuẩn hóa Z-score, giảm chiều PCA giữ **{_fmt_vi_float(pca_pct, 2)}%** phương sai (còn **`{pca_dim}` chiều**), và phân cụm bằng **K-means (`K = {k}`)**. **Tại sao `{pca_dim}` chiều mà không phải 2D/3D?** Vì slide `DM 3 - Statistics and PCA` (Slide 29) yêu cầu giữ **80-90%** phương sai; 2D chỉ giữ **{_fmt_vi_float(pca_2d_pct, 1)}%** nên chỉ dùng để vẽ minh họa. **Tại sao `K = {k}`?** Vì `K = 2` chỉ tách 2 kích thước ảnh nguồn (`288x288` và `416x416`), còn `K = {k}` là điểm khuỷu tay SSE rõ nhất (giảm **{_fmt_vi_int(drop_2_3)}** từ `K=2` sang `3`, sau đó chậm lại còn **{_fmt_vi_int(drop_3_4)}** sang `4`) và đạt Dunn **{_fmt_vi_float(dunn_3, 4)}** (cao nhất ở nhóm `K >= 3` cân đối cụm). Đánh giá bằng đúng **3 chỉ số trong slide `DM3 - Clustering` (Slides 43-44)**: **SSE = {_fmt_vi_float(cl_row['sse'], 1)}** (so với Random **{_fmt_vi_float(rn_row['sse'], 1)}**), **Davies-Bouldin = {_fmt_vi_float(cl_row['davies_bouldin'], 4)}** (so với **{_fmt_vi_float(rn_row['davies_bouldin'], 2)}**), **Dunn = {_fmt_vi_float(cl_row['dunn'], 4)}** (so với **{_fmt_vi_float(rn_row['dunn'], 4)}**).",
         "",
         "## 1. Tổng quan bài toán (Study the General Problem of OCR)",
         "",
@@ -690,17 +737,24 @@ def _build_report_markdown(
         "",
         "## 2. Dữ liệu thô (Collect Raw Data)",
         "",
-        f"- **Tổng số ảnh:** **{_fmt_vi_int(n_total)} ảnh RGB** (từ 2 nguồn công khai trên Roboflow Universe, giữ nguyên pixel gốc):",
-        f"  - Nguồn `288x288`: **{_fmt_vi_int(size_288)} ảnh** (ảnh xám có 2 viền đen trên/dưới).",
-        f"  - Nguồn `416x416`: **{_fmt_vi_int(size_416)} ảnh** (ảnh màu nền trắng hoặc pastel kèm đường gạch và chấm nhiễu).",
+        f"- **Tổng số ảnh:** **{_fmt_vi_int(n_total)} ảnh RGB** từ 2 nguồn công khai trên Roboflow Universe (giấy phép CC BY 4.0, giữ nguyên pixel gốc):",
+        f"  - Nguồn `416x416` [[1]](#ref-1): **{_fmt_vi_int(size_416)} ảnh** (ảnh màu nền trắng hoặc pastel kèm đường gạch và chấm nhiễu).",
+        f"  - Nguồn `288x288` [[2]](#ref-2): **{_fmt_vi_int(size_288)} ảnh** (ảnh xám có 2 viền đen trên/dưới).",
         f"- **Cách dùng dữ liệu:** Gộp toàn bộ **{_fmt_vi_int(n_total)} ảnh** từ các thư mục có sẵn thành **một tập dữ liệu không nhãn duy nhất** để làm tiền xử lý và phân cụm (đúng `TD-Clustering` / `Labwork 2`). Không chia `train/valid/test` vì giai đoạn này không huấn luyện mô hình phân loại có nhãn.",
         "- **Nguyên tắc không rò rỉ nhãn:** pipeline chỉ đọc file ảnh `.jpg`, tuyệt đối không đọc `captcha_text` hay file nhãn đáp án.",
         "",
         "## 3. Tiền xử lý & Giảm chiều dữ liệu (Pre-process: Resize, Grayscale, Normalize, PCA)",
         "",
-        f"1. **Resize `32x32` + Grayscale (`0-255`):** chuyển mỗi ảnh về mức xám (`L`, giá trị `0-255`), thu nhỏ về `32x32` (bilinear), rồi trải phẳng thành vector **`{_fmt_vi_int(total_dims)}` chiều** (giống cách biểu diễn ảnh chữ số `Semeion` trong Labwork 2).",
-        f"2. **Chuẩn hóa Z-score (`StandardScaler`):** đưa từng chiều pixel về `mean = 0, std = 1` trên toàn bộ **{_fmt_vi_int(n_total)} ảnh**.",
-        f"3. **Giảm chiều PCA:** chọn số thành phần chính giữ **90%** phương sai (đúng quy tắc 80-90% trong `DM 3 - Statistics and PCA`, Slide 29), nén **`{_fmt_vi_int(total_dims)} -> {pca_dim}` chiều** (tổng phương sai giữ lại: **{_fmt_vi_float(pca_pct, 2)}%**). Để so sánh: 2D (`PC1+PC2`) chỉ giữ **{_fmt_vi_float(pca_2d_pct, 1)}%** phương sai nên chỉ phù hợp để vẽ biểu đồ 2D, ngưỡng 80% cần `{pca_info['dims_for_80pct']}` chiều.",
+        f"1. **Resize `32x32` + Grayscale (`0-255`):** chuyển mỗi ảnh sang mức xám (`0-255`), thu nhỏ về `32x32` (bilinear), rồi trải phẳng thành vector **`{_fmt_vi_int(total_dims)}` chiều** (cùng hướng biểu diễn ảnh chữ số `Semeion 16x16` trong Labwork 2 [[3]](#ref-3)).{res_note_vi}",
+        f"2. **Chuẩn hóa Standard Score / Z-score (`DM 2`, Slide 19):** đưa từng chiều pixel về `mean = 0, std = 1` trên toàn bộ **{_fmt_vi_int(n_total)} ảnh**:",
+        "",
+        "$$f' = \\frac{f - \\mu}{\\sigma}$$",
+        "",
+        f"3. **Giảm chiều PCA (`DM 3 - Statistics and PCA`, Slides 17, 27 & 29):** đưa dữ liệu về tâm trung bình, tính vector riêng của ma trận hiệp phương sai `C`, rồi chiếu dữ liệu lên `p` thành phần chính đầu tiên:",
+        "",
+        "$$X_{\\text{adj}} = X - \\operatorname{mean}(X), \\qquad C\\mathbf{v} = \\lambda\\mathbf{v}, \\qquad Y = V^T X_{\\text{adj}}^T$$",
+        "",
+        f"Chọn số thành phần chính giữ **90%** phương sai (đúng quy tắc 80-90% ở Slide 29), nén **`{_fmt_vi_int(total_dims)} -> {pca_dim}` chiều** (tổng phương sai giữ lại: **{_fmt_vi_float(pca_pct, 2)}%**, tương đương sai số mất mát sau phép chiếu chỉ còn **{_fmt_vi_float(pca_loss_pct, 2)}%**). Để so sánh: 2D (`PC1+PC2`) chỉ giữ **{_fmt_vi_float(pca_2d_pct, 1)}%** phương sai nên chỉ dùng để vẽ biểu đồ 2D; ngưỡng 80% cần `{pca_info['dims_for_80pct']}` chiều.",
         "",
         f"![Sơ đồ toàn bộ quy trình tiền xử lý và phân cụm]({fig_prefix}fig0_full_pipeline.png)",
         "",
@@ -708,10 +762,24 @@ def _build_report_markdown(
         "",
         "## 4. Thuật toán chính & Kết quả phân cụm (Main Algorithm & Results)",
         "",
-        "Thuật toán chính là **K-means** (`init='k-means++'`, `n_init=20`, `max_iter=300`, `random_state=42`), đánh giá bằng đúng **3 chỉ số nội bộ có trong slide `DM3 - Clustering` (Slides 44-45)**:",
-        "- **SSE (Sum of Squared Errors):** tổng bình phương khoảng cách từ mỗi điểm tới tâm cụm (`sum_i ||x_i - w_{c_i}||^2`), **càng thấp càng tốt** (dùng để tìm điểm khuỷu tay Elbow).",
-        "- **Davies-Bouldin Index (DB):** tỷ lệ độ phân tán nội cụm trên khoảng cách giữa các tâm cụm, **càng thấp càng tốt**.",
-        "- **Dunn Index:** tỷ lệ giữa khoảng cách nhỏ nhất giữa hai tâm cụm và đường kính lớn nhất của một cụm (`min_{i!=j} ||w_i - w_j|| / max_l max_{x,y in C_l} ||x - y||`), **càng cao càng tốt**.",
+        "Thuật toán chính là **K-means** (`DM3 - Clustering`, Slide 28; `init='k-means++'`, `n_init=20`, `max_iter=300`, `random_state=42`), dùng khoảng cách Euclidean (`DM 2`, Slide 20) để gán cụm và cập nhật tâm:",
+        "",
+        "$$D(\\mathbf{x}_1, \\mathbf{x}_2) = \\sqrt{\\sum_{i=1}^{d} (x_{1,i} - x_{2,i})^2}$$",
+        "",
+        "$$k = \\arg\\min_{k=1,\\dots,K} \\|x_i - w_k\\|^2, \\qquad w_k = \\frac{1}{n_k}\\sum_{j=1}^{n_k} x_j$$",
+        "",
+        "Đánh giá bằng đúng **3 chỉ số nội bộ có trong slide `DM3 - Clustering` (Slides 43-44)**:",
+        "- **SSE (Sum of Squared Errors, Slide 28 & 43):** tổng bình phương khoảng cách từ mỗi điểm tới tâm cụm (càng thấp càng tốt, dùng để tìm điểm khuỷu tay Elbow):",
+        "",
+        "$$\\text{SSE} = \\sum_{k=1}^{K}\\sum_{x_i \\in C_k} \\|x_i - w_k\\|^2$$",
+        "",
+        "- **Davies-Bouldin Index (DB, Slide 44):** tỷ lệ độ phân tán nội cụm trên khoảng cách giữa hai tâm cụm (càng thấp càng tốt; dùng hệ số chuẩn `1/K` thay cho lỗi in `1/N` trên slide):",
+        "",
+        "$$\\text{DB} = \\frac{1}{K}\\sum_{i=1}^{K}\\max_{j,\\, i \\neq j}\\frac{\\mu_i + \\mu_j}{d(w_i, w_j)}, \\qquad \\mu_i = \\frac{1}{n_i}\\sum_{j=1}^{n_i} d(w_i, x_j)$$",
+        "",
+        "- **Dunn Index (Slide 44):** tỷ lệ giữa khoảng cách nhỏ nhất giữa hai tâm cụm và đường kính lớn nhất của một cụm (càng cao càng tốt):",
+        "",
+        "$$\\text{Dunn} = \\min_{i=1,\\dots,K}\\left(\\min_{j=1,\\dots,K;\\, i \\neq j}\\frac{d(w_i, w_j)}{\\max_{l=1,\\dots,K}\\Delta(l)}\\right), \\qquad \\Delta(l) = \\max_{x, y \\in C_l} d(x, y)$$",
         "",
         f"### 4.1. Chọn số cụm `K` (trên toàn bộ {_fmt_vi_int(n_total)} ảnh)",
         "",
@@ -811,6 +879,232 @@ def _build_report_markdown(
             "1. **Thay vector pixel `32x32` bằng mô hình trích xuất đặc trưng ảnh sâu:** Ví dụ **DINOv2 (`ViT-S/14`)** mã hóa mỗi ảnh thành vector đặc trưng **`384` chiều** (lưu ý: không phải `583` chiều), giúp nắm bắt hình dạng, đường gạch và độ mờ bất biến hơn với vị trí ký tự.",
             "2. **Chuẩn hóa viền đen letterbox và bổ sung đặc trưng màu/texture:** Cắt bỏ phần viền đen thừa trên/dưới ở nguồn `288x288` và kết hợp thêm histogram màu/đặc trưng kết cấu để mô tả nhiễu tốt hơn.",
             "3. **Hoàn thiện pipeline OCR đầu ra chuỗi text:** Sau khi có cụm phong cách ảnh ổn định, bổ sung dữ liệu tọa độ ký tự (hoặc thuật toán tách ký tự) và mô hình phân loại có nhãn (Classification) cho từng cụm để xuất ra chuỗi text CAPTCHA hoàn chỉnh.",
+            "",
+            "## 6. Kết luận (Conclusion)",
+            "",
+            f"Quy trình Data Mining thuần sách vở (`32x32` grayscale `0-255` -> Standard score -> PCA `{pca_dim}D` giữ `{_fmt_vi_float(pca_pct, 2)}%` phương sai -> K-means `K = {k}`) trên toàn bộ **{_fmt_vi_int(n_total)} ảnh không nhãn** cho thấy hiệu quả tổ chức dữ liệu vượt trội so với chia nhóm ngẫu nhiên trên cả 3 chỉ số trong slide (`SSE`, `Davies-Bouldin`, `Dunn Index`). Kết quả tách sạch 2 nguồn độ phân giải và phân tầng thêm độ sáng nền trong nguồn `416x416`, tạo tiền đề rõ ràng để nâng cấp đặc trưng và nối sang mô-đun nhận diện chuỗi ký tự ở Giai đoạn 2.",
+            "",
+            "## Tài liệu tham khảo & Nguồn dữ liệu (References)",
+            "",
+            '- <a id="ref-1"></a>**[1]** Bi B Trng, *CAPTCHA 4 Characters (Version 4)*, Roboflow Universe (nguồn `416x416`), License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). URL: https://universe.roboflow.com/bi-b-trng/captcha-4-characters',
+            '- <a id="ref-2"></a>**[2]** Testing, *Yolo Captcha Test (Version 7)*, Roboflow Universe (nguồn `288x288`), License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). URL: https://universe.roboflow.com/testing-a8gzs/yolo-captcha-test',
+            '- <a id="ref-3"></a>**[3]** Dr. Nhat-Quang Doan, *Data Mining Lecture Slides (`DM 2 - Data Preparation and Analysis`, `DM 3 - Statistics and PCA`, `DM3 - Clustering`, `TD-Clustering`)*, USTH.',
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _build_report_markdown_en(
+    summary: dict[str, Any],
+    k_rows: list[dict[str, Any]],
+    method_rows: list[dict[str, Any]],
+    eval_rows: list[dict[str, Any]],
+    cluster_rows: list[dict[str, Any]],
+    *,
+    fig_prefix: str = "",
+) -> str:
+    n_total = int(summary["counts"]["total"])
+    sizes = summary["source_sizes"]
+    pca_info = summary["pca"]
+    k = int(summary["selected_k"])
+    n_rand = int(summary["random_baseline_runs"])
+    total_dims = int(summary["input_dim"])
+    pca_dim = int(pca_info["output_dim"])
+    pca_pct = pca_info["explained_variance_sum"] * 100.0
+    pca_loss_pct = 100.0 - pca_pct
+    pca_2d_pct = pca_info["pc1_pc2_variance_sum"] * 100.0
+
+    row_map = {r["method"]: r for r in eval_rows}
+    cl_row = row_map["clustering"]
+    rn_row = row_map["random_grouping"]
+
+    size_288 = sizes.get("288x288", 0)
+    size_416 = sizes.get("416x416", 0)
+
+    k_by_val = {int(r["k"]): r for r in k_rows}
+    drop_2_3 = float(k_by_val[2]["sse"] - k_by_val[3]["sse"]) if (2 in k_by_val and 3 in k_by_val) else 0.0
+    drop_3_4 = float(k_by_val[3]["sse"] - k_by_val[4]["sse"]) if (3 in k_by_val and 4 in k_by_val) else 0.0
+    min_4 = int(k_by_val[4]["min_size"]) if 4 in k_by_val else 0
+    dunn_3 = float(k_by_val[3]["dunn"]) if 3 in k_by_val else 0.0
+
+    gray_416 = [r["mean_gray_0_255"] for r in cluster_rows if r["size_416_count"] > 0 and r["size_288_count"] == 0]
+    max_416_gray = max(gray_416) if gray_416 else 0.0
+
+    res_note_en = (
+        " Empirical verification on the same `6,500` images shows that increasing to `64x64` (`4,096D`, PCA `104D`) or `128x128` (`16,384D`, PCA `172D`, exceeding the `d ≈ 10^4` limit noted on Slide 34 of `DM 3`) yields `99.43%` and `99.35%` partition agreement with `32x32`, while worsening `Davies-Bouldin` (`1.2905 -> 1.4853 -> 1.6279`), lowering `Dunn Index` (`0.2861 -> 0.2659 -> 0.2524`), and consuming `4-16x` more RAM."
+        if n_total == 6500
+        else ""
+    )
+
+    lines = [
+        "# Visual Pattern Clustering for Text CAPTCHAs (Stage 1 of OCR)",
+        "",
+        "**Team Members:** Nguyễn Hoàng Anh (2410064), Vũ Minh Hoàng (2410325), Nguyễn Quang Vũ Hoàng (2410313), Nguyễn Văn Đức (2411150), Nguyễn Hoàng Minh (2410601), Trần Đức Minh (23BI14280), Phạm Tuấn Tùng Lâm (2410566)",
+        "",
+        f"> Run timestamp (UTC): `{summary['created_at_utc']}` | Ground-truth `captcha_text`: **not used** | Scope: **all {_fmt_en_int(n_total)} unlabeled images** (no train/valid/test split).",
+        "",
+        f"> **Executive Summary:** This report executes **Stage 1** of an OCR system strictly following the Data Mining textbook workflow on all **{_fmt_en_int(n_total)} Text CAPTCHA images** (combined into one unlabeled dataset without a train/valid/test split): resize to `32x32` grayscale (`0-255`, `{_fmt_en_int(total_dims)}` dims), Standard score (Z-score) normalization, PCA retaining **{_fmt_en_float(pca_pct, 2)}%** variance (**`{pca_dim}` dims**), and **K-means (`K = {k}`)**. **Why `{pca_dim}D` instead of `2D/3D`?** `DM 3 - Statistics and PCA` (Slide 29) recommends retaining **80-90%** of variance; `2D` keeps only **{_fmt_en_float(pca_2d_pct, 1)}%** and is reserved for visualization. **Why `K = {k}`?** `K = 2` only separates the two source resolutions (`288x288` vs `416x416`), whereas `K = {k}` marks the sharpest SSE elbow (dropping **{_fmt_en_int(drop_2_3)}** from `K=2` to `3`, then slowing to **{_fmt_en_int(drop_3_4)}** to `4`) and ties the best Dunn score (`{_fmt_en_float(dunn_3, 4)}`) among balanced `K >= 3` partitions. Evaluated strictly with the **3 internal metrics from `DM3 - Clustering` (Slides 43-44)**: **SSE = {_fmt_en_float(cl_row['sse'], 1)}** (vs Random **{_fmt_en_float(rn_row['sse'], 1)}**), **Davies-Bouldin = {_fmt_en_float(cl_row['davies_bouldin'], 4)}** (vs **{_fmt_en_float(rn_row['davies_bouldin'], 2)}**), and **Dunn = {_fmt_en_float(cl_row['dunn'], 4)}** (vs **{_fmt_en_float(rn_row['dunn'], 4)}**).",
+        "",
+        "## 1. Problem Overview (Study the General Problem of OCR)",
+        "",
+        "**Optical Character Recognition (OCR)** detects and transcribes text characters from images. For **Text CAPTCHAs**, recognition is challenging because samples come from heterogeneous sources with different visual styles: colored or white backgrounds, black letterbox borders, crossing lines, dot noise, blur, and geometric distortion.",
+        "",
+        "**Project scope (aligned with Data Mining):** This report addresses **Stage 1** of the OCR workflow: **preprocessing -> PCA dimensionality reduction -> unsupervised Visual Pattern Clustering**. Grouping visually similar CAPTCHAs lays the groundwork for specialized downstream denoising and recognition. Character-level text transcription is outside Stage 1 and is outlined in Section 5.",
+        "",
+        "## 2. Raw Data (Collect Raw Data)",
+        "",
+        f"- **Total images:** **{_fmt_en_int(n_total)} RGB images** from two public Roboflow Universe datasets (CC BY 4.0 license, original pixels preserved):",
+        f"  - `416x416` source [[1]](#ref-1): **{_fmt_en_int(size_416)} images** (color images on white or pastel backgrounds with line and dot noise).",
+        f"  - `288x288` source [[2]](#ref-2): **{_fmt_en_int(size_288)} images** (grayscale images with top and bottom black letterbox borders).",
+        f"- **Dataset usage:** All **{_fmt_en_int(n_total)} images** across the repository folders are pooled into **one unlabeled dataset** for preprocessing and clustering (matching `TD-Clustering` / `Labwork 2`). No `train/valid/test` split is used because this stage trains no supervised classifier.",
+        "- **Zero label leakage:** the pipeline reads `.jpg` image files only and never reads `captcha_text` or any ground-truth annotation file.",
+        "",
+        "## 3. Preprocessing & Dimensionality Reduction (Resize, Grayscale, Normalize, PCA)",
+        "",
+        f"1. **Resize `32x32` + Grayscale (`0-255`):** each image is converted to grayscale (`0-255`), resized to `32x32` (bilinear interpolation), and flattened into a **`{_fmt_en_int(total_dims)}`-dimensional vector** (matching the `Semeion 16x16` digit vectorization in Labwork 2 [[3]](#ref-3)).{res_note_en}",
+        f"2. **Standard score / Z-score normalization (`DM 2`, Slide 19):** standardizes every pixel feature to `mean = 0, std = 1` across all **{_fmt_en_int(n_total)} images**:",
+        "",
+        "$$f' = \\frac{f - \\mu}{\\sigma}$$",
+        "",
+        "3. **PCA dimensionality reduction (`DM 3 - Statistics and PCA`, Slides 17, 27 & 29):** centers the data, computes eigenvectors of the covariance matrix `C`, and projects samples onto the top `p` principal components:",
+        "",
+        "$$X_{\\text{adj}} = X - \\operatorname{mean}(X), \\qquad C\\mathbf{v} = \\lambda\\mathbf{v}, \\qquad Y = V^T X_{\\text{adj}}^T$$",
+        "",
+        f"Following the **80-90% variance rule** on Slide 29, PCA compresses **`{_fmt_en_int(total_dims)} -> {pca_dim}` dimensions** (retaining **{_fmt_en_float(pca_pct, 2)}%** variance, which means squared projection loss is only **{_fmt_en_float(pca_loss_pct, 2)}%**). By comparison, `2D` (`PC1+PC2`) retains only **{_fmt_en_float(pca_2d_pct, 1)}%** variance and is used solely for visualization; the `80%` threshold requires `{pca_info['dims_for_80pct']}` dimensions.",
+        "",
+        f"![Full preprocessing and clustering pipeline]({fig_prefix}fig0_full_pipeline_en.png)",
+        "",
+        f"![PCA analysis on the full dataset]({fig_prefix}fig1_pca_analysis.png)",
+        "",
+        "## 4. Main Algorithm & Clustering Results",
+        "",
+        "The main clustering algorithm is **K-means** (`DM3 - Clustering`, Slide 28; `init='k-means++'`, `n_init=20`, `max_iter=300`, `random_state=42`), using Euclidean distance (`DM 2`, Slide 20) for assignment and centroid updates:",
+        "",
+        "$$D(\\mathbf{x}_1, \\mathbf{x}_2) = \\sqrt{\\sum_{i=1}^{d} (x_{1,i} - x_{2,i})^2}$$",
+        "",
+        "$$k = \\arg\\min_{k=1,\\dots,K} \\|x_i - w_k\\|^2, \\qquad w_k = \\frac{1}{n_k}\\sum_{j=1}^{n_k} x_j$$",
+        "",
+        "Clustering quality is evaluated exclusively with the **3 internal metrics taught in `DM3 - Clustering` (Slides 43-44)**:",
+        "- **SSE (Sum of Squared Errors, Slides 28 & 43):** total squared distance from each point to its cluster centroid (lower is better; used for the Elbow plot):",
+        "",
+        "$$\\text{SSE} = \\sum_{k=1}^{K}\\sum_{x_i \\in C_k} \\|x_i - w_k\\|^2$$",
+        "",
+        "- **Davies-Bouldin Index (DB, Slide 44):** ratio of intra-cluster scatter to inter-centroid separation (lower is better; using the standard `1/K` factor correcting the `1/N` typo on the slide):",
+        "",
+        "$$\\text{DB} = \\frac{1}{K}\\sum_{i=1}^{K}\\max_{j,\\, i \\neq j}\\frac{\\mu_i + \\mu_j}{d(w_i, w_j)}, \\qquad \\mu_i = \\frac{1}{n_i}\\sum_{j=1}^{n_i} d(w_i, x_j)$$",
+        "",
+        "- **Dunn Index (Slide 44):** ratio of minimum inter-centroid distance to maximum cluster diameter (higher is better):",
+        "",
+        "$$\\text{Dunn} = \\min_{i=1,\\dots,K}\\left(\\min_{j=1,\\dots,K;\\, i \\neq j}\\frac{d(w_i, w_j)}{\\max_{l=1,\\dots,K}\\Delta(l)}\\right), \\qquad \\Delta(l) = \\max_{x, y \\in C_l} d(x, y)$$",
+        "",
+        f"### 4.1. Choosing the Number of Clusters `K` (all {_fmt_en_int(n_total)} images)",
+        "",
+        "| K | SSE (↓) | Davies-Bouldin (↓) | Dunn Index (↑) | Min-Max |",
+        "|---:|---:|---:|---:|---|",
+    ]
+    for r in sorted(k_rows, key=lambda x: int(x["k"])):
+        k_val = int(r["k"])
+        k_cell = f"**{k_val}**" if k_val == k else str(k_val)
+        lines.append(
+            f"| {k_cell} | {_fmt_en_float(r['sse'], 1)} | {_fmt_en_float(r['davies_bouldin'], 4)} | "
+            f"{_fmt_en_float(r['dunn'], 4)} | {r['min_size']}-{r['max_size']} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            f"![Selecting K via SSE, Davies-Bouldin, and Dunn Index]({fig_prefix}fig2_k_selection.png)",
+            "",
+            f"Justification for **`K = {k}`**: `K = 2` only splits the two source resolutions (`288x288` vs `416x416`). Among `K >= 3`, **`K = {k}`** yields the sharpest SSE elbow (dropping **{_fmt_en_int(drop_2_3)}** from `K=2->3`, then slowing to **{_fmt_en_int(drop_3_4)}** from `K=3->4`), matches the top **Dunn Index (`{_fmt_en_float(dunn_3, 4)}`)** (tied with `K = 4` to four decimal places, whereas `K = 4` isolates a smaller {min_4}-image cluster), keeps **Davies-Bouldin** low with balanced cluster sizes, and separates bright vs darker pastel backgrounds within `416x416`.",
+            "",
+            f"### 4.2. Comparing Representations and Algorithms (`K = {k}`, {_fmt_en_int(n_total)} images)",
+            "",
+            "| Method | Dims | SSE (↓) | Davies-Bouldin (↓) | Dunn Index (↑) |",
+            "|---|---:|---:|---:|---:|",
+        ]
+    )
+    for r in method_rows:
+        is_sel = f"PCA {pca_dim}D" in r["method"] and "K-means" in r["method"]
+        name_cell = f"**`{r['method']}`**" if is_sel else f"`{r['method']}`"
+        lines.append(
+            f"| {name_cell} | {r['dims']} | {_fmt_en_float(r['sse'], 1)} | "
+            f"{_fmt_en_float(r['davies_bouldin'], 4)} | {_fmt_en_float(r['dunn'], 4)} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            f"Note: `PCA 2D` appears to yield better numerical scores only because it **retains {_fmt_en_float(pca_2d_pct, 1)}% variance** (discarding {_fmt_en_float(100.0 - pca_2d_pct, 1)}% of image variation and shortening Euclidean distances; raw SSE magnitudes are not directly comparable across different dimensions). Following the **80-90%** variance rule (`DM 3`, Slide 29), **`PCA {pca_dim}D (90%) + K-means`** clearly outperforms `1024D` on all three metrics while preserving full structure, and outperforms `AHC (Ward)` on the same `{pca_dim}D` space with faster runtime.",
+            "",
+            f"### 4.3. `PCA + K-means (K = {k})` vs `Random Grouping` ({_fmt_en_int(n_total)} images)",
+            "",
+            "| Method | K | SSE (↓) | Davies-Bouldin (↓) | Dunn Index (↑) | Notes |",
+            "|---|---:|---:|---:|---:|---|",
+        ]
+    )
+    for r in eval_rows:
+        if r["method"] == "random_grouping":
+            sse_txt = f"{_fmt_en_float(r['sse'], 1)} ± {_fmt_en_float(r['sse_std'], 1)}"
+            db_txt = f"{_fmt_en_float(r['davies_bouldin'], 4)} ± {_fmt_en_float(r['davies_bouldin_std'], 4)}"
+            dunn_txt = f"{_fmt_en_float(r['dunn'], 4)} ± {_fmt_en_float(r['dunn_std'], 4)}"
+            note = f"Mean of {n_rand} random permutations (matched sizes)"
+        else:
+            sse_txt = _fmt_en_float(r["sse"], 1)
+            db_txt = _fmt_en_float(r["davies_bouldin"], 4)
+            dunn_txt = _fmt_en_float(r["dunn"], 4)
+            note = f"Z-score + PCA {pca_dim}D + K-means on full dataset"
+        lines.append(f"| `{r['method']}` | {r['k']} | {sse_txt} | {db_txt} | {dunn_txt} | {note} |")
+
+    lines.extend(
+        [
+            "",
+            f"Across all **{_fmt_en_int(n_total)} images**, `PCA + K-means` cuts SSE from **{_fmt_en_float(rn_row['sse'], 1)}** to **{_fmt_en_float(cl_row['sse'], 1)}**, cuts Davies-Bouldin from **{_fmt_en_float(rn_row['davies_bouldin'], 2)}** to **{_fmt_en_float(cl_row['davies_bouldin'], 4)}**, and raises Dunn Index from **{_fmt_en_float(rn_row['dunn'], 4)}** to **{_fmt_en_float(cl_row['dunn'], 4)}**, confirming genuine visual structure rather than chance grouping.",
+            "",
+            f"![Clustering vs Random Grouping]({fig_prefix}fig3_clustering_vs_random.png)",
+            "",
+            f"### 4.4. Summary of the {k} Discovered Clusters",
+            "",
+            "| Cluster | Count | Ratio | 288x288 | 416x416 | Mean Gray (0-255) | Visual Description |",
+            "|---:|---:|---:|---:|---:|---:|---|",
+        ]
+    )
+    for r in cluster_rows:
+        desc_en = _describe_cluster_en(r, max_416_gray)
+        lines.append(
+            f"| `{r['cluster_id']:02d}` | {_fmt_en_int(r['total_count'])} | {_fmt_en_float(r['total_ratio'] * 100, 1)}% | "
+            f"{_fmt_en_int(r['size_288_count'])} | {_fmt_en_int(r['size_416_count'])} | {_fmt_en_float(r['mean_gray_0_255'], 1)} | {desc_en} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            f"![Representative samples per cluster]({fig_prefix}fig4_cluster_overview.png)",
+            "",
+            "## 5. Limitations & Proposed Improvements (Analyze Results & Propose Improvements)",
+            "",
+            "### Observed limitations from representative samples",
+            "",
+            f"Inspecting `{fig_prefix}fig4_cluster_overview.png`, the `32x32` grayscale pixel representation **primarily separates letterbox borders and overall background brightness** (`K = {k}`):",
+            "- Inside the `416x416` clusters, distinct noise patterns remain mixed (heavy diagonal lines, horizontal strikes, sparse noise, and blurred glyphs).",
+            "- Inside the `288x288` cluster, bold dark strokes and faint hollow glyphs remain grouped together.",
+            "- Root cause: raw pixel comparisons after downsampling are sensitive to character position, rotation, background brightness, and point noise, while discarding color cues.",
+            "",
+            "### 3 proposed improvements (outside the main run)",
+            "",
+            "1. **Replace `32x32` pixel vectors with deep visual embeddings:** For example, **DINOv2 (`ViT-S/14`)** encodes each image into a **`384`-dimensional** feature vector (note: not `583`), capturing glyph shape, stroke lines, and blur more invariantly to character position.",
+            "2. **Remove black letterbox borders and add color/texture features:** Crop excess top/bottom black borders on `288x288` samples and combine color histograms or texture descriptors to capture noise styles more faithfully.",
+            "3. **Complete the end-to-end OCR text pipeline:** Once stable style clusters exist, add character bounding boxes (or segmentation) and a supervised classifier per cluster to output full CAPTCHA strings.",
+            "",
+            "## 6. Conclusion",
+            "",
+            f"A textbook Data Mining pipeline (`32x32` grayscale `0-255` -> Standard score -> PCA `{pca_dim}D` retaining `{_fmt_en_float(pca_pct, 2)}%` variance -> K-means `K = {k}`) applied to all **{_fmt_en_int(n_total)} unlabeled images** substantially outperforms size-matched Random Grouping across all three lecture metrics (`SSE`, `Davies-Bouldin`, `Dunn Index`). It cleanly separates the two source resolutions and stratifies `416x416` samples by background brightness, establishing a solid Stage 1 baseline for future feature upgrades and character recognition.",
+            "",
+            "## References",
+            "",
+            '- <a id="ref-1"></a>**[1]** Bi B Trng, *CAPTCHA 4 Characters (Version 4)*, Roboflow Universe (`416x416` source), License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). URL: https://universe.roboflow.com/bi-b-trng/captcha-4-characters',
+            '- <a id="ref-2"></a>**[2]** Testing, *Yolo Captcha Test (Version 7)*, Roboflow Universe (`288x288` source), License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). URL: https://universe.roboflow.com/testing-a8gzs/yolo-captcha-test',
+            '- <a id="ref-3"></a>**[3]** Dr. Nhat-Quang Doan, *Data Mining Lecture Slides (`DM 2 - Data Preparation and Analysis`, `DM 3 - Statistics and PCA`, `DM3 - Clustering`, `TD-Clustering`)*, USTH.',
             "",
         ]
     )
@@ -1026,7 +1320,7 @@ def run_clean_clustering(
     joblib.dump(pca, artifacts_dir / "pca.joblib")
     joblib.dump(km_sel, artifacts_dir / "kmeans.joblib")
 
-    # 7. Render 5 clean figures
+    # 7. Render 6 clean figures (fig0 VI + EN, and fig1..fig4)
     _plot_fig0_pipeline(
         ds,
         X_std,
@@ -1036,6 +1330,18 @@ def run_clean_clustering(
         selected_k,
         cluster_rows,
         results_root / "fig0_full_pipeline.png",
+        lang="vi",
+    )
+    _plot_fig0_pipeline(
+        ds,
+        X_std,
+        pca_dim,
+        explained_var_sum * 100.0,
+        pca_full.explained_variance_ratio_,
+        selected_k,
+        cluster_rows,
+        results_root / "fig0_full_pipeline_en.png",
+        lang="en",
     )
     _plot_fig1_pca(
         pca_full.explained_variance_ratio_,
@@ -1052,7 +1358,7 @@ def run_clean_clustering(
         all_dists,
         ds.file_paths,
         ds.sizes,
-        f"Cluster Overview: 32x32 Grayscale + PCA 90% + K-means (K={selected_k}, N={n_total})",
+        f"Cluster Overview: 32x32 Grayscale + PCA 90% + K-means (K={selected_k}, N={n_total:,})",
         fig4_path,
         n_nearest=int(rep_cfg.get("nearest", 6)),
         n_random=int(rep_cfg.get("random", 4)),
@@ -1096,6 +1402,13 @@ def run_clean_clustering(
         summary, k_rows, method_rows, eval_rows, cluster_rows, fig_prefix="../../benchmark/results/"
     )
     (output_root / "report.md").write_text(report_data, encoding="utf-8")
+
+    report_en_bench = _build_report_markdown_en(summary, k_rows, method_rows, eval_rows, cluster_rows, fig_prefix="")
+    (results_root / "report_en.md").write_text(report_en_bench, encoding="utf-8")
+    report_en_data = _build_report_markdown_en(
+        summary, k_rows, method_rows, eval_rows, cluster_rows, fig_prefix="../../benchmark/results/"
+    )
+    (output_root / "report_en.md").write_text(report_en_data, encoding="utf-8")
     return summary
 
 

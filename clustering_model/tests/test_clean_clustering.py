@@ -98,7 +98,9 @@ class CleanClusteringTests(unittest.TestCase):
                 "evaluation_summary.csv",
                 "summary.json",
                 "report.md",
+                "report_en.md",
                 "fig0_full_pipeline.png",
+                "fig0_full_pipeline_en.png",
                 "fig1_pca_analysis.png",
                 "fig2_k_selection.png",
                 "fig3_clustering_vs_random.png",
@@ -109,6 +111,7 @@ class CleanClusteringTests(unittest.TestCase):
             self.assertTrue((out_data / "assignments.csv").is_file())
             self.assertTrue((out_data / "cluster_summary.csv").is_file())
             self.assertTrue((out_data / "report.md").is_file())
+            self.assertTrue((out_data / "report_en.md").is_file())
 
             with (out_data / "assignments.csv").open(encoding="utf-8") as stream:
                 reader = csv.DictReader(stream)
@@ -121,11 +124,14 @@ class CleanClusteringTests(unittest.TestCase):
                 mc_rows = list(csv.DictReader(stream))
             self.assertEqual(len(mc_rows), 4)
 
-            report_text = (out_res / "report.md").read_text(encoding="utf-8")
-            self.assertNotIn("\u2014", report_text)
-            self.assertNotIn("silhouette", report_text.lower())
-            before_sec5 = report_text.split("## 5.")[0]
-            self.assertNotIn("dinov2", before_sec5.lower())
+            for rname in ("report.md", "report_en.md"):
+                report_text = (out_res / rname).read_text(encoding="utf-8")
+                self.assertNotIn("\u2014", report_text)
+                self.assertNotIn("silhouette", report_text.lower())
+                self.assertNotIn("0.299", report_text)
+                self.assertIn("universe.roboflow.com", report_text)
+                before_sec5 = report_text.split("## 5.")[0]
+                self.assertNotIn("dinov2", before_sec5.lower())
 
             for artifact in ("k_sweep.csv", "method_comparison.csv", "evaluation_summary.csv", "summary.json"):
                 self.assertNotIn("silhouette", (out_res / artifact).read_text(encoding="utf-8").lower())

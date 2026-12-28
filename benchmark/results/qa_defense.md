@@ -1,8 +1,8 @@
 # Tài liệu Hỏi đáp & Bảo vệ Đồ án (Q&A Defense Cheat Sheet)
 
-> File riêng để cả nhóm ôn và đối đáp nhanh khi thuyết trình/vấn đáp với thầy, **không nhét vào [report.pdf](report.pdf)** để báo cáo chính luôn ngắn gọn 3 trang.
+> File riêng để cả nhóm ôn và đối đáp nhanh khi thuyết trình/vấn đáp với thầy, **không nhét vào [report_en.pdf](report_en.pdf) / [report.pdf](report.pdf)** để báo cáo chính luôn súc tích 4 trang.
 >
-> **Tài liệu kèm theo:** [report.pdf](report.pdf) | [report.md](report.md) | [fig0_full_pipeline.png](fig0_full_pipeline.png) | [fig1_pca_analysis.png](fig1_pca_analysis.png) | [fig2_k_selection.png](fig2_k_selection.png) | [fig3_clustering_vs_random.png](fig3_clustering_vs_random.png) | [fig4_cluster_overview.png](fig4_cluster_overview.png)
+> **Tài liệu kèm theo:** [report_en.pdf](report_en.pdf) | [report_en.md](report_en.md) | [report.pdf](report.pdf) | [report.md](report.md) | [fig0_full_pipeline_en.png](fig0_full_pipeline_en.png) | [fig0_full_pipeline.png](fig0_full_pipeline.png) | [fig1_pca_analysis.png](fig1_pca_analysis.png) | [fig2_k_selection.png](fig2_k_selection.png) | [fig3_clustering_vs_random.png](fig3_clustering_vs_random.png) | [fig4_cluster_overview.png](fig4_cluster_overview.png)
 
 ---
 
@@ -14,7 +14,7 @@
 | **Tiền xử lý** | `PIL`: `convert("L")` (xám `0-255`) + `resize((32, 32), BILINEAR)` -> `1.024D` -> `StandardScaler` (Z-score). |
 | **PCA** | Giữ `90,05%` phương sai -> còn **`41` chiều** (theo `DM 3 - Statistics and PCA`, Slide 29: giữ `80-90%`). `2D` chỉ giữ `72,8%`; ngưỡng `80%` cần `6` chiều. |
 | **K-means (`K = 3`)** | `init='k-means++'`, `n_init=20`, `max_iter=300`, `random_state=42`. |
-| **3 chỉ số slide** | Theo `DM3 - Clustering` (Slides 44-45): **SSE = `1.387.562,4`** (Random 20 lần: `5.992.144,0 ± 776,8`); **Davies-Bouldin = `1,2905`** (Random: `102,9202 ± 23,1395`); **Dunn Index = `0,2861`** (Random: `0,0067 ± 0,0018`). |
+| **3 chỉ số slide** | Theo `DM3 - Clustering` (Slides 43-44): **SSE = `1.387.562,4`** (Random 20 lần: `5.992.144,0 ± 776,8`); **Davies-Bouldin = `1,2905`** (Random: `102,9202 ± 23,1395`); **Dunn Index = `0,2861`** (Random: `0,0067 ± 0,0018`). |
 | **3 cụm kết quả** | Cụm `00`: `2.444` ảnh (`37,6%`, `416x416`, độ sáng TB `209,9`, pastel đậm/tối hơn). Cụm `01`: `1.697` ảnh (`26,1%`, `288x288`, độ sáng TB `90,6`, có 2 viền đen trên/dưới). Cụm `02`: `2.359` ảnh (`36,3%`, `416x416`, độ sáng TB `234,0`, nền trắng/pastel sáng). |
 | **Quét K (mốc chính)** | `K=2`: `SSE=1.740.163,5`, `DB=0,4886`, `Dunn=0,9389`, cụm `1697-4803`. **`K=3`**: `SSE=1.387.562,4` (giảm `352.601`), `DB=1,2905`, `Dunn=0,2861`, cụm `1697-2444`. `K=4`: `SSE=1.258.038,7` (giảm chậm còn `129.524`), `DB=1,2712`, `Dunn=0,2861`, cụm `792-2444`. |
 | **So sánh ở `K = 3`** | `Original 1024D + K-means`: `SSE=2.049.834,6`, `DB=1,5595`, `Dunn=0,2571`. `PCA 2D + K-means`: `SSE=243.541,7`, `DB=0,4447`, `Dunn=0,4873`. **`PCA 41D + K-means`**: `SSE=1.387.562,4`, `DB=1,2905`, `Dunn=0,2861`. `PCA 41D + AHC (Ward)`: `SSE=1.450.302,4`, `DB=1,3466`, `Dunn=0,2784`. |
@@ -28,9 +28,9 @@
 - **Trả lời nhanh (~15-20 giây):** Thưa thầy, nhóm em chia hệ thống OCR giải CAPTCHA làm 2 giai đoạn. Giai đoạn 1 trong báo cáo này tập trung đúng trọng tâm môn **Data Mining**: tiền xử lý ảnh, giảm chiều PCA và phân cụm không giám sát để gom các ảnh có phong cách thị giác giống nhau (viền, nền, độ sáng) thành từng nhóm. Phần tách ký tự và phân loại có nhãn để xuất chuỗi chữ là Giai đoạn 2, nhóm em trình bày rõ ở Mục 5 (Hướng cải thiện).
 - **Nếu thầy hỏi sâu thêm:** Khi dữ liệu CAPTCHA đến từ nhiều nguồn có phong cách rất khác nhau (ảnh xám 2 viền đen, ảnh màu nền trắng sáng, ảnh nền pastel tối), việc gom cụm trước giúp Giai đoạn 2 thiết kế bước khử nhiễu hoặc bộ nhận diện riêng cho từng cụm thay vì ép 1 mô hình chung. Ngoài ra, bộ dữ liệu hiện tại chỉ có ảnh thô và chuỗi chữ tổng (chưa có bounding box tọa độ từng ký tự trong `data/canonical/annotations/`), nên ở giai đoạn Data Mining nhóm em ưu tiên giải quyết trọn vẹn bài toán khám phá dữ liệu không nhãn trước.
 
-### Câu 2: Tại sao không dùng nhãn `captcha_text`? Không có nhãn thì biết cụm đúng hay sai kiểu gì?
-- **Trả lời nhanh (~15-20 giây):** Dạ, vì phân cụm (`Clustering`) là học **không giám sát** (`unsupervised`), mục tiêu là gom nhóm dựa trên đặc trưng hình ảnh chứ không dùng đáp án chữ. Hơn nữa `captcha_text` là chuỗi ký tự (ví dụ `"F7E4"`), không phải nhãn phong cách ảnh, nên đưa vào sẽ sai bản chất bài toán. Để kiểm chứng cụm có tốt thật hay không, nhóm em dùng **3 chỉ số nội bộ** đúng trong slide (`SSE`, `Davies-Bouldin`, `Dunn Index`), đối chiếu với **chia nhóm ngẫu nhiên 20 lần (`Random Grouping`)**, và mở ảnh đại diện từng cụm ([fig4_cluster_overview.png](fig4_cluster_overview.png)) ra kiểm tra bằng mắt.
-- **Nếu thầy hỏi sâu thêm:** Pipeline tuyệt đối chỉ đọc file ảnh `.jpg` và không mở bất kỳ file CSV nhãn nào để đảm bảo không rò rỉ nhãn (`zero label leakage`). Kết quả cho thấy phân cụm tốt hơn hẳn chia ngẫu nhiên cùng kích thước cụm: SSE giảm hơn 4 lần (`5.992.144,0` xuống `1.387.562,4`), DB giảm từ `102,92` xuống `1,2905`, Dunn tăng hơn 42 lần (`0,0067` lên `0,2861`). Xem thêm [fig3_clustering_vs_random.png](fig3_clustering_vs_random.png).
+### Câu 2: Tại sao không dùng nhãn `captcha_text`? Pipeline chỉ đọc ảnh đảm bảo cái gì?
+- **Trả lời nhanh (~15-20 giây):** Dạ, vì phân cụm (`Clustering`) là học **không giám sát** (`unsupervised`), mục tiêu là gom nhóm dựa trên đặc trưng hình ảnh chứ không dùng đáp án chữ. Việc code chỉ đọc pixel `.jpg` và bỏ qua hoàn toàn `captcha_text` đảm bảo **4 điều**: (1) đúng bản chất không giám sát, (2) **không rò rỉ nhãn** (ví dụ nguồn `416x416` có `4` ký tự còn `288x288` có `5-6` ký tự, đọc nhãn sẽ ăn gian được), (3) gom theo **phong cách thị giác** chứ không theo nội dung chữ, và (4) dùng được ngoài thực tế trên ảnh CAPTCHA mới chưa biết chữ.
+- **Nếu thầy hỏi sâu thêm:** Để kiểm chứng cụm có tốt thật hay không khi không dùng nhãn, nhóm em dùng **3 chỉ số nội bộ** đúng trong slide `DM3 - Clustering` (Slides 43-44: `SSE`, `Davies-Bouldin`, `Dunn Index`), đối chiếu với **chia nhóm ngẫu nhiên 20 lần (`Random Grouping`)**, và mở ảnh đại diện từng cụm ([fig4_cluster_overview.png](fig4_cluster_overview.png)) ra kiểm tra bằng mắt. Kết quả cho thấy phân cụm tốt hơn hẳn chia ngẫu nhiên cùng kích thước cụm: SSE giảm hơn 4 lần (`5.992.144,0` xuống `1.387.562,4`), DB giảm từ `102,92` xuống `1,2905`, Dunn tăng hơn 42 lần (`0,0067` lên `0,2861`). Xem thêm [fig3_clustering_vs_random.png](fig3_clustering_vs_random.png).
 
 ### Câu 3: Tại sao không làm Data Augmentation (xoay, làm mờ, nhiễu salt-and-pepper)?
 - **Trả lời nhanh (~15-20 giây):** Dạ, Data Augmentation thường dùng để chống overfitting khi huấn luyện mô hình có nhãn (Classification/Deep Learning) với ít dữ liệu. Ở đây nhóm em đã có sẵn `6.500` ảnh đa dạng từ 2 nguồn khác nhau và đang làm **phân cụm khám phá cấu trúc thật** của dữ liệu gốc. Nếu tự thêm nhiễu, xoay hoặc làm mờ ảnh rồi đem đi phân cụm thì sẽ làm biến dạng phân phối thật của dữ liệu và khiến pixel `32x32` càng lệch cụm vô ích.
@@ -50,7 +50,7 @@
 
 ### Câu 6: Resize xuống `32x32` bằng cách nào? Ảnh có bị méo không?
 - **Trả lời nhanh (~15-20 giây):** Dạ, nhóm em dùng thư viện `Pillow` (`PIL`) trong Python qua 2 bước: `img.convert("L")` để chuyển sang ảnh xám 1 kênh (`0-255`), rồi `.resize((32, 32), Image.Resampling.BILINEAR)` để nội suy song tuyến (lấy trung bình có trọng số các pixel lân cận) thu nhỏ ảnh. Cả 2 nguồn ảnh gốc đều là hình vuông (`288x288` và `416x416`, tỷ lệ `1:1`) nên thu về `32x32` hoàn toàn **không bị méo hình**.
-- **Nếu thầy hỏi sâu thêm:** Công thức chuyển xám chuẩn của Pillow là `L = 0.299R + 0.587G + 0.114B`. Nhóm có thể mở trực tiếp ô số 2 trong [fig0_full_pipeline.png](fig0_full_pipeline.png) để thầy thấy ảnh thật sau khi resize `32x32`: đường viền đen trên/dưới, vùng nền sáng/tối và bóng dáng chữ vẫn còn nhìn rõ.
+- **Nếu thầy hỏi sâu thêm:** Công thức chuyển xám cụ thể (chuẩn BT.601 nội bộ của Pillow) **không có trong slide thầy**, nên báo cáo chính chủ động **không đưa công thức đó vào** mà chỉ mô tả thao tác chuyển ảnh xám `0-255`. Nhóm có thể mở trực tiếp ô số 2 trong [fig0_full_pipeline_en.png](fig0_full_pipeline_en.png) (hoặc [fig0_full_pipeline.png](fig0_full_pipeline.png)) để thầy thấy ảnh thật sau khi resize `32x32`: đường viền đen trên/dưới, vùng nền sáng/tối và bóng dáng chữ vẫn còn nhìn rõ.
 
 ### Câu 7: Ảnh `32x32` bé như con muỗi thì nhìn được cái gì? Tại sao không dùng `64x64` hay `128x128`?
 - **Trả lời nhanh (~15-20 giây):** Dạ, câu này nhóm em đã chạy thực nghiệm kiểm chứng trên đủ `6.500` ảnh luôn ạ. Giai đoạn 1 chỉ phân cụm **phong cách toàn cục** (viền đen, độ sáng nền, bố cục) chứ chưa đọc từng chữ cái, nên `32x32` vẫn giữ đủ thông tin (xem ô 2 của [fig0_full_pipeline.png](fig0_full_pipeline.png)). Hơn nữa, trong chính `Labwork 2 (TD-Clustering)`, bộ ảnh chữ số `Semeion` cũng chỉ có `16x16` (`256` chiều). Khi nhóm thử tăng lên `64x64` và `128x128`, kết quả phân cụm **trùng nhau hơn `99,3%`**, trong khi chỉ số `Davies-Bouldin` và `Dunn Index` còn **tệ đi** và tốn RAM gấp `4-16` lần.
@@ -64,7 +64,7 @@
 
   - *Lưu ý quan trọng về chỉ số:* Nhóm **không so sánh `SSE` thô** giữa `32x32`, `64x64` và `128x128` vì `SSE` phụ thuộc trực tiếp vào số chiều (`41D` vs `104D` vs `172D`); tăng số chiều thì tổng bình phương khoảng cách tự động phình lên. Thay vào đó, `Davies-Bouldin`, `Dunn Index` và **tỷ lệ trùng cụm** là thước đo công bằng nhất.
   - *Chi tiết độ ổn định cụm:* Cả 3 độ phân giải đều tách đúng `100%` cụm `288x288` (`1.697` ảnh). Với 2 cụm `416x416`, `64x64` chỉ lệch khoảng `37` ảnh biên trên `6.500` ảnh so với `32x32` (`99,43%`), `128x128` chỉ lệch khoảng `42` ảnh (`99,35%`), và `64x64` vs `128x128` trùng `99,83%`.
-  - *Lý do `DB`/`Dunn` xấu dần:* Hiện tượng **lời nguyền số chiều** (`curse of dimensionality`). Ảnh càng to, pixel càng chi tiết làm vị trí chữ cái khác nhau biến thành nhiễu khi đo khoảng cách Euclidean, PCA phải giữ tới `104-172` chiều để đạt `90%` phương sai, khiến các cụm bị loãng hơn.
+  - *Lý do `DB`/`Dunn` xấu dần:* Hiện tượng **lời nguyền số chiều** (`curse of dimensionality`). Ảnh càng to, pixel càng chi tiết làm vị trí chữ cái khác nhau biến thành nhiễu khi đo khoảng cách Euclidean, PCA phải giữ tới `104-172` chiều để đạt `90%` phương sai, khiến các cụm bị loãng hơn. Đặc biệt, ngay trong **`DM 3 - Statistics and PCA` (Slide 34)**, thầy cũng lưu ý rằng khi số chiều lớn cỡ **`d ≈ 10^4`** (`128x128 = 16.384D`), ma trận hiệp phương sai `C` kích thước `d x d` trở nên quá nặng. Điều này càng củng cố lựa chọn `32x32` (`1.024D`).
 
 ### Câu 8: Tại sao chuyển ảnh xám Grayscale (`0-255`) và chuẩn hóa Z-score?
 - **Trả lời nhanh (~15-20 giây):** Dạ, chuyển về ảnh xám giúp giảm ngay 3 lần số chiều (từ `32x32x3 = 3.072` xuống `1.024` chiều) và giống cách biểu diễn ảnh trong `Labwork 2`, tập trung vào cấu trúc sáng tối của nền và nét chữ. Sau đó, chuẩn hóa **Z-score** (`mean = 0, std = 1`) đảm bảo mỗi vị trí pixel có cùng trọng số phương sai trước khi chạy PCA và K-means, tránh để một số vùng pixel có độ lệch lớn lấn át các vùng còn lại.
@@ -95,7 +95,7 @@
 - **Nếu thầy hỏi sâu thêm:** Ở `K = 3`, 3 cụm rất cân đối (`2.444`, `1.697`, `2.359` ảnh) và có ý nghĩa trực quan rõ ràng: 1 cụm ảnh xám `288x288` có 2 viền đen, 1 cụm `416x416` nền trắng/pastel rất sáng (độ sáng TB `234,0`), và 1 cụm `416x416` nền pastel đậm/tối hơn (độ sáng TB `209,9`).
 
 ### Câu 13: Tại sao bỏ `Silhouette` và chỉ dùng `SSE`, `Davies-Bouldin`, `Dunn Index`?
-- **Trả lời nhanh (~15-20 giây):** Dạ, vì nhóm em bám sát `100%` kiến thức đã học trên lớp. Trong slide **`DM3 - Clustering` (Slides 44-45)**, phần chỉ số nội bộ (`Internal Validation`) thầy dạy chính thức gồm `SSE` (phương sai nội cụm), `Davies-Bouldin Index` và `Dunn Index`, **không dạy `Silhouette`**. Bỏ `Silhouette` giúp báo cáo gọn, đúng phạm vi bài giảng và tránh dùng công thức ngoài slide.
+- **Trả lời nhanh (~15-20 giây):** Dạ, vì nhóm em bám sát `100%` kiến thức đã học trên lớp. Trong slide **`DM3 - Clustering` (Slides 43-44)**, phần chỉ số nội bộ (`Internal Validation`) thầy dạy chính thức gồm `SSE` (phương sai nội cụm), `Davies-Bouldin Index` và `Dunn Index`, **không dạy `Silhouette`**. Bỏ `Silhouette` giúp báo cáo gọn, đúng phạm vi bài giảng và tránh dùng công thức ngoài slide.
 - **Nếu thầy hỏi sâu thêm:** Về ý nghĩa 3 chỉ số: **SSE** đo độ gom chặt trong cụm (càng thấp càng tốt, dùng vẽ Elbow); **Davies-Bouldin** đo tỷ lệ độ phân tán nội cụm trên khoảng cách giữa tâm cụm (càng thấp càng tốt); **Dunn Index** lấy khoảng cách nhỏ nhất giữa 2 tâm cụm chia cho đường kính lớn nhất của 1 cụm (càng cao càng tốt). Công thức trong code dùng đúng `pdist` để tính đường kính chính xác.
 
 ### Câu 14: Tại sao chọn `K-means` thay vì `AHC (Ward)`?
@@ -119,3 +119,38 @@
 - **Nếu thầy hỏi sâu thêm:** Ngoài `DINOv2`, Mục 5 còn nêu 2 hướng cải thiện thực tế rất sát môn học:
   1. **Cắt bỏ viền đen thừa (letterbox)** ở nguồn `288x288` và thử thêm đặc trưng màu/kết cấu (`histogram` màu, `texture`) để phân biệt kiểu nhiễu tốt hơn.
   2. **Hoàn thiện đầu ra chữ OCR:** sau khi có cụm phong cách ổn định, bổ sung tọa độ ký tự (hoặc thuật toán tách ký tự) và mô hình phân loại có nhãn (`Classification`) cho từng cụm để xuất chuỗi text hoàn chỉnh.
+
+---
+
+## Phần 6: Bản chất toán học hay bị hỏi sâu (PCA, Z-score, Davies-Bouldin)
+
+### Câu 18: Tại sao phương sai PCA đo theo `%` và càng cao càng tốt? Điểm `O` trong hình học PCA là gì?
+- **Trả lời nhanh (~15-20 giây):** Dạ, theo **Định lý Pitago** với mọi điểm ảnh chiếu vuông góc lên trục `PC`: `(Tổng phương sai gốc 100%) = (Phương sai giữ lại dọc trục A)^2 + (Sai số chiếu vuông góc B)^2`. Vì tổng là hằng số cố định, nên muốn **sai số mất mát `(B)` càng nhỏ** (`9,95%`) thì **phương sai giữ lại `(A)` phải càng cao** (`90,05%`). Còn điểm **`O`** chính là **bức ảnh trung bình** (tâm trọng lực `(0, 0, ..., 0)` của cả `6.500` ảnh sau khi chuẩn hóa Z-score).
+- **Nếu thầy hỏi sâu thêm:**
+  - *Ví dụ con cá:* Chụp ngang hông con cá giữ được gần hết chiều dài thân cá (phương sai dọc mặt phẳng ảnh `~95%`, sai số mất mát `~5%`), còn chụp thẳng từ mũi cá dồn hết thành 1 chấm tròn (phương sai giữ lại rất nhỏ). Điểm `O` chính là **tâm bụng con cá** nơi trục `PC` xuyên qua để xoay.
+  - *Vì sao đo theo `%`?* Sau Z-score, tổng phương sai gốc bằng đúng số chiều (`1.024` với `32x32`, `4.096` với `64x64`). Chia cho tổng phương sai để đổi ra `%` giúp quy tắc **`80-90%`** ở Slide 29 (`DM 3`) áp dụng thống nhất cho mọi bộ dữ liệu.
+  - *Không nhầm với K-means:* PCA có **1 gốc chung `O`** làm chốt xoay trục, còn K-means có **3 tâm cụm riêng `w_0, w_1, w_2`** được tìm sau khi đã chiếu sang `41D`.
+
+### Câu 19: Chuẩn hóa Z-score (`Standard score`) là gì? Tính `mean`, `std` và chuẩn hóa bằng tay ra sao?
+- **Trả lời nhanh (~15-20 giây):** Dạ, công thức đúng trên **`DM 2` Slide 19** là `f' = (f - mu) / sigma`, thực hiện **riêng cho từng cột pixel** trên cả `6.500` ảnh. Phép trừ `mu` đưa trung bình cột về `0` (dịch tâm về gốc `O`), còn phép chia `sigma` đưa độ lệch chuẩn về `1` để mọi vị trí pixel (cả vùng viền biến thiên mạnh lẫn vùng chữ biến thiên nhỏ) có trọng số công bằng ngang nhau trước khi chạy PCA và K-means.
+- **Nếu thầy hỏi sâu thêm:** Ví dụ nhẩm tay với `4` ảnh × `2` cột pixel:
+  - Cột 1 gốc `[5, 95, 125, 215]` -> `mu_1 = 440 / 4 = 110`, phương sai `= 22.500 / 4 = 5.625` -> `sigma_1 = 75`.
+  - Cột 2 gốc `[186, 214, 198, 202]` -> `mu_2 = 800 / 4 = 200`, phương sai `= 400 / 4 = 100` -> `sigma_2 = 10`.
+
+| Ảnh | Cột 1 gốc | Cột 1 sau Z-score | Cột 2 gốc | Cột 2 sau Z-score |
+|---|---:|---:|---:|---:|
+| Ảnh 1 | `5` | **`-1,4`** | `186` | **`-1,4`** |
+| Ảnh 2 | `95` | **`-0,2`** | `214` | **`+1,4`** |
+| Ảnh 3 | `125` | **`+0,2`** | `198` | **`-0,2`** |
+| Ảnh 4 | `215` | **`+1,4`** | `202` | **`+0,2`** |
+| Mean / Std mới | `110 / 75` | **`0,0 / 1,0`** | `200 / 10` | **`0,0 / 1,0`** |
+
+  - Trước chuẩn hóa, Cột 1 dao động gấp `7,5` lần Cột 2; sau chuẩn hóa, cả 2 cột đều có `mean = 0, std = 1` và độ lệch tối đa ngang nhau (`±1,4`).
+
+### Câu 20: Chỉ số Davies-Bouldin (DB) là gì? Sao `Random Grouping` lại vọt lên `102,92`?
+- **Trả lời nhanh (~15-20 giây):** Dạ, theo **`DM3 - Clustering` (Slide 44)**, tưởng tượng mỗi cụm như 1 hình tròn có bán kính trung bình `mu_i` (độ phân tán nội cụm) và khoảng cách tới tâm cụm khác là `d(w_i, w_j)`. DB lấy trung bình theo từng cụm của tỷ số tệ nhất `max_{j != i} (mu_i + mu_j) / d(w_i, w_j)` (dùng hệ số `1/K` chuẩn, chỉnh lỗi in `1/N` trên slide). **`DB` càng nhỏ càng tốt** vì cụm càng gọn (`mu` nhỏ) và càng đứng xa nhau (`d` lớn).
+- **Nếu thầy hỏi sâu thêm:**
+  - *Ví dụ cụm đẹp:* 3 cụm bán kính `2`, tâm cách nhau `10` -> `R = (2+2)/10 = 0,4` -> `DB = 0,4`.
+  - *Tại sao Random Grouping lên `102,92`?* Khi chia ngẫu nhiên, cụm nào cũng chứa lẫn ảnh `288x288` và `416x416` -> bán kính `mu` phình rất to (`~25`), trong khi 3 tâm cụm **dính gần như trùng khít nhau** tại gốc `O` (`d(w_i, w_j) ~ 0,5`), nên `(25+25)/0,5 = 100`!
+  - *Tại sao `K = 2` (`0,4886`) thấp hơn `K = 3` (`1,2905`)?* Vì `K = 2` tách 2 nguồn đứng rất xa nhau (`d` khổng lồ), còn `K = 3` chia tiếp bên trong nguồn `416x416` (2 cụm đứng sát nhau hơn). Tuy nhiên `1,2905` vẫn thấp hơn gần `80` lần so với chia ngẫu nhiên (`102,92`).
+  - *Mẹo nhớ so với Dunn Index:* Hai chỉ số là phân số lộn ngược nhau: `DB` = `(độ rộng) / (khoảng cách tâm)` (**càng thấp càng tốt**); `Dunn` = `(khoảng cách tâm nhỏ nhất) / (đường kính lớn nhất)` (**càng cao càng tốt**).
